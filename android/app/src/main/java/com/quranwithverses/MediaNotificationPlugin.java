@@ -1,4 +1,4 @@
-package com.quranwithverses.app;
+package com.quranwithverses;
 
 import android.content.Context;
 import android.content.Intent;

@@ -1,0 +1,12 @@
+.git/
+.gitignore
+node_modules/
+dist/
+android/
+scratch/
+.artifacts/
+.gradle/
+*.apk
+*.aab
+*.keystore
+*.jks

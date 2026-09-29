@@ -1,4 +1,4 @@
-package com.quranwithverses.app;
+package com.quranwithverses;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -24,10 +24,10 @@ public class MediaNotificationService extends Service {
     public static final String ACTION_UPDATE = "ACTION_UPDATE";
     public static final String ACTION_STOP = "ACTION_STOP";
 
-    public static final String ACTION_PLAY = "com.quranwithverses.app.ACTION_PLAY";
-    public static final String ACTION_PAUSE = "com.quranwithverses.app.ACTION_PAUSE";
-    public static final String ACTION_NEXT = "com.quranwithverses.app.ACTION_NEXT";
-    public static final String ACTION_PREV = "com.quranwithverses.app.ACTION_PREV";
+    public static final String ACTION_PLAY = "com.quranwithverses.ACTION_PLAY";
+    public static final String ACTION_PAUSE = "com.quranwithverses.ACTION_PAUSE";
+    public static final String ACTION_NEXT = "com.quranwithverses.ACTION_NEXT";
+    public static final String ACTION_PREV = "com.quranwithverses.ACTION_PREV";
 
     public static final String EXTRA_TITLE = "EXTRA_TITLE";
     public static final String EXTRA_ARTIST = "EXTRA_ARTIST";
@@ -111,7 +111,13 @@ public class MediaNotificationService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent == null) return START_NOT_STICKY;
+        if (intent == null) {
+            if (isPlaying) {
+                acquireLocks();
+                return START_STICKY;
+            }
+            return START_NOT_STICKY;
+        }
 
         String action = intent.getAction();
         if (action == null) action = ACTION_UPDATE;
@@ -119,11 +125,13 @@ public class MediaNotificationService extends Service {
         if (ACTION_PLAY.equals(action)) {
             MediaNotificationPlugin.onActionTriggered("play");
             isPlaying = true;
+            acquireLocks();
             updateNotification();
             return START_STICKY;
         } else if (ACTION_PAUSE.equals(action)) {
             MediaNotificationPlugin.onActionTriggered("pause");
             isPlaying = false;
+            releaseLocks();
             updateNotification();
             return START_STICKY;
         } else if (ACTION_NEXT.equals(action)) {
@@ -197,7 +205,7 @@ public class MediaNotificationService extends Service {
 
     private Notification buildNotification() {
         Intent contentIntent = new Intent(this, MainActivity.class);
-        contentIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        contentIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         PendingIntent pendingContentIntent = PendingIntent.getActivity(
             this, 0, contentIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
@@ -236,6 +244,17 @@ public class MediaNotificationService extends Service {
                 .setShowActionsInCompactView(0, 1, 2));
 
         return builder.build();
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        if (isPlaying) {
+            acquireLocks();
+        } else {
+            releaseLocks();
+            stopSelf();
+        }
+        super.onTaskRemoved(rootIntent);
     }
 
     @Override

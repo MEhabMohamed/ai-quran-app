@@ -16,23 +16,44 @@ import {
   getValidReciterForSurah
 } from './components/ContinuousStream';
 import { MediaNotificationService } from './services/mediaNotificationService';
+import { PrivacyPolicy } from './components/PrivacyPolicy';
 
 const DEFAULT_RECITER: StreamReciter = STREAM_RECITERS.find(r => r.id === 30) || STREAM_RECITERS[0];
+const LOCAL_STORAGE_KEY = 'quran_app_state_v2';
+
+const loadSavedState = () => {
+  try {
+    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (raw) {
+      return JSON.parse(raw);
+    }
+  } catch (err) {
+    console.warn("Failed to parse saved state from localStorage:", err);
+  }
+  return null;
+};
+
+const savedState = loadSavedState();
 
 function AppContent() {
   const { t, language, toggleLanguage } = useLanguage();
 
-  const [songs, setSongs] = useState<Song[]>([]);
-  const [currentSongId, setCurrentSongId] = useState<string | null>(null);
-  const [activeTheme, setActiveTheme] = useState<ThemeId>('mushaf');
-  const [activeSource, setActiveSource] = useState<SearchSource>('quran');
+  const [songs, setSongs] = useState<Song[]>(() => savedState?.songs || []);
+  const [currentSongId, setCurrentSongId] = useState<string | null>(() => savedState?.currentSongId || null);
+  const [activeTheme, setActiveTheme] = useState<ThemeId>(() => savedState?.activeTheme || 'mushaf');
+  const [activeSource, setActiveSource] = useState<SearchSource>(() => savedState?.activeSource || 'quran');
 
   // Continuous Stream State
-  const [isStreaming, setIsStreaming] = useState(false);
-  const [streamSurah, setStreamSurah] = useState<number>(1);
-  const [streamReciterMode, setStreamReciterMode] = useState<'single' | 'shuffle'>('single');
-  const [streamReciter, setStreamReciter] = useState<StreamReciter | null>(DEFAULT_RECITER);
-  const [streamTrack, setStreamTrack] = useState<Song | null>(null);
+  const [isStreaming, setIsStreaming] = useState<boolean>(() => Boolean(savedState?.isStreaming));
+  const [streamSurah, setStreamSurah] = useState<number>(() => savedState?.streamSurah || 1);
+  const [streamReciterMode, setStreamReciterMode] = useState<'single' | 'shuffle'>(() => savedState?.streamReciterMode || 'single');
+  const [streamReciter, setStreamReciter] = useState<StreamReciter | null>(() => {
+    if (savedState?.streamReciter) {
+      return STREAM_RECITERS.find(r => r.id === savedState.streamReciter.id) || savedState.streamReciter;
+    }
+    return DEFAULT_RECITER;
+  });
+  const [streamTrack, setStreamTrack] = useState<Song | null>(() => savedState?.streamTrack || null);
 
   // Synchronous references to guard against race conditions, rapid skipping and duplicate triggers
   const isAdvancingRef = useRef(false);
@@ -92,6 +113,26 @@ function AppContent() {
     isPlayingRef.current = isPlaying;
   }, [isPlaying]);
 
+  // Continuously persist critical app state to localStorage
+  useEffect(() => {
+    try {
+      const stateToPersist = {
+        songs,
+        currentSongId,
+        activeTheme,
+        activeSource,
+        isStreaming,
+        streamSurah,
+        streamReciterMode,
+        streamReciter,
+        streamTrack,
+      };
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(stateToPersist));
+    } catch (e) {
+      console.warn("Failed to persist app state:", e);
+    }
+  }, [songs, currentSongId, activeTheme, activeSource, isStreaming, streamSurah, streamReciterMode, streamReciter, streamTrack]);
+
   // Lyric Scrolling State
   const [currentLyricText, setCurrentLyricText] = useState('No Audio Loaded');
 
@@ -102,6 +143,21 @@ function AppContent() {
   const currentSong = isStreaming 
     ? (streamTrack || songs.find(s => s.id === currentSongId) || null)
     : (songs.find(s => s.id === currentSongId) || streamTrack || null);
+
+  // Restore current song state and lyric text on mount if restored from localStorage
+  useEffect(() => {
+    if (currentSong) {
+      currentSongRef.current = currentSong;
+      if (currentSong.duration) {
+        setDuration(currentSong.duration);
+      }
+      if (currentSong.lyrics && currentSong.lyrics.length > 0) {
+        setCurrentLyricText(currentSong.lyrics[0].text);
+      } else if (currentSong.artist || currentSong.title) {
+        setCurrentLyricText(currentSong.artist || currentSong.title);
+      }
+    }
+  }, []);
 
   // Apply active theme class to document body
   useEffect(() => {
@@ -884,6 +940,15 @@ function AppContent() {
         </section>
       </main>
 
+      {/* Footer */}
+      <footer className="mt-4 pt-3 border-t border-[var(--border-color)] text-center text-xs text-theme-muted flex items-center justify-center gap-4">
+        <span>&copy; {new Date().getFullYear()} Quran with Verses</span>
+        <span>&bull;</span>
+        <a href="/privacy" className="hover:text-[var(--accent-secondary)] transition-colors underline">
+          Privacy Policy
+        </a>
+      </footer>
+
       {/* Auxiliary Global CSS rules */}
       <style>{`
         .bg-scanlines {
@@ -904,6 +969,11 @@ function AppContent() {
 }
 
 export default function App() {
+  const path = window.location.pathname;
+  if (path === '/privacy' || path === '/privacy.html') {
+    return <PrivacyPolicy />;
+  }
+
   return (
     <LanguageProvider>
       <AppContent />
