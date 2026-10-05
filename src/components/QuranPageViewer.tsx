@@ -1,20 +1,19 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   Book, 
   ChevronLeft, 
   ChevronRight, 
   Languages, 
-  Search, 
-  Maximize2, 
+  Maximize2,
   Minimize2, 
   RotateCw, 
   X, 
-  Layers, 
-  Sparkles,
-  ArrowRight
+  BookOpen,
+  Info,
+  Play
 } from 'lucide-react';
-import { QURAN_SURAHS, QURAN_JUZS, type SurahMeta } from '../data/quranMetadata';
-import { useLanguage } from '../services/i18n';
+import { QURAN_SURAHS, type SurahMeta } from '../data/quranMetadata';
+import { fetchAsbabNuzul } from '../services/TafseerService';
 
 export type QuranVersion = 'arabic' | 'english' | 'dual';
 
@@ -49,10 +48,13 @@ function toArabicNumerals(num: number): string {
 
 interface QuranPageViewerProps {
   onPlaySurah?: (surahNumber: number) => void;
+  onOpenTafseer?: (surahNumber: number, ayahNumber: number) => void;
 }
 
-export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({ onPlaySurah }) => {
-  const { t } = useLanguage();
+export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
+  onPlaySurah,
+  onOpenTafseer
+}) => {
   const [currentPage, setCurrentPage] = useState<number>(() => {
     const saved = localStorage.getItem('quran_last_page');
     const parsed = saved ? parseInt(saved, 10) : 1;
@@ -67,46 +69,19 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({ onPlaySurah })
 
   // Jump / Index Modal states
   const [isIndexOpen, setIsIndexOpen] = useState<boolean>(false);
-  const [indexTab, setIndexTab] = useState<'surah' | 'juz' | 'page'>('surah');
   const [surahFilterQuery, setSurahFilterQuery] = useState<string>('');
   const [inputPageNumber, setInputPageNumber] = useState<string>('');
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
 
-  // Quick Surah select dropdown state
-  const [isQuickSurahOpen, setIsQuickSurahOpen] = useState<boolean>(false);
-  const [openQuickSurahUpward, setOpenQuickSurahUpward] = useState<boolean>(false);
-  const [quickSurahMaxHeight, setQuickSurahMaxHeight] = useState<number>(240);
-  const quickSurahRef = useRef<HTMLDivElement | null>(null);
+  // Ayah Action Modal / Popup
+  const [activeAyahMenu, setActiveAyahMenu] = useState<{ surah: number; ayah: number; text: string } | null>(null);
 
-  // Smart positioning: flip Quick Surah dropdown upwards if opened near the bottom of viewport
-  const checkQuickSurahPosition = useCallback(() => {
-    if (quickSurahRef.current) {
-      const rect = quickSurahRef.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const spaceAbove = rect.top;
+  // Asbab Al-Nuzul Modal / Box State
+  const [asbabText, setAsbabText] = useState<string | null>(null);
+  const [isAsbabOpen, setIsAsbabOpen] = useState<boolean>(false);
+  const [asbabLoading, setAsbabLoading] = useState<boolean>(false);
 
-      const shouldOpenUp = (spaceBelow < 280 && spaceAbove > spaceBelow) || (spaceBelow < 220 && spaceAbove > 140);
-      setOpenQuickSurahUpward(shouldOpenUp);
-
-      const availableHeight = shouldOpenUp
-        ? Math.min(260, Math.max(140, spaceAbove - 20))
-        : Math.min(260, Math.max(140, spaceBelow - 20));
-      setQuickSurahMaxHeight(availableHeight);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (isQuickSurahOpen) {
-      checkQuickSurahPosition();
-      window.addEventListener('resize', checkQuickSurahPosition);
-      window.addEventListener('scroll', checkQuickSurahPosition, true);
-      return () => {
-        window.removeEventListener('resize', checkQuickSurahPosition);
-        window.removeEventListener('scroll', checkQuickSurahPosition, true);
-      };
-    }
-  }, [isQuickSurahOpen, checkQuickSurahPosition]);
-
+  // Save current page to local storage
   // Save current page to local storage
   useEffect(() => {
     try {
@@ -115,17 +90,6 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({ onPlaySurah })
       // ignore
     }
   }, [currentPage]);
-
-  // Click outside listener for quick surah dropdown
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (quickSurahRef.current && !quickSurahRef.current.contains(e.target as Node)) {
-        setIsQuickSurahOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   // Fetch page data for both Arabic and English versions
   useEffect(() => {
@@ -216,13 +180,28 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({ onPlaySurah })
     };
   }, [currentPage]);
 
+  // Load Asbab Nuzul for modal
+  const handleOpenAsbabNuzul = async (surahNum: number, ayahNum: number) => {
+    setIsAsbabOpen(true);
+    setAsbabLoading(true);
+    try {
+      const text = await fetchAsbabNuzul(surahNum, ayahNum);
+      setAsbabText(text);
+    } catch {
+      setAsbabText("يتعذر تحميل سبب النزول لهذا النص.");
+    } finally {
+      setAsbabLoading(false);
+    }
+  };
+
   // Handle jump to specific page
   const jumpToPage = (pageNum: number) => {
     if (pageNum >= 1 && pageNum <= 604) {
       setCurrentPage(pageNum);
       setIsIndexOpen(false);
-      setIsQuickSurahOpen(false);
       setInputPageNumber('');
+      setActiveAyahMenu(null);
+      setIsAsbabOpen(false);
     }
   };
 
@@ -257,24 +236,9 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({ onPlaySurah })
     };
   }, [ayahsArabic, ayahsEnglish]);
 
-  // Filtered Surahs in Index modal
-  const filteredSurahs = useMemo(() => {
-    const q = surahFilterQuery.trim().toLowerCase();
-    if (!q) return QURAN_SURAHS;
-    const num = parseInt(q, 10);
-    return QURAN_SURAHS.filter(s => {
-      if (!isNaN(num)) return s.id === num || s.page === num;
-      return (
-        s.name.toLowerCase().includes(q) ||
-        s.nameArabic.includes(q)
-      );
-    });
-  }, [surahFilterQuery]);
-
   // Helper to clean Arabic bismillah when rendered inside verse 1
   const cleanArabicText = (ayah: AyahData) => {
     let text = ayah.text.trim();
-    // Bismillah prefix in Uthmanic script
     const bismillahPrefix = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
     if (ayah.numberInSurah === 1 && ayah.surah.number !== 1 && ayah.surah.number !== 9) {
       if (text.startsWith(bismillahPrefix)) {
@@ -286,24 +250,23 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({ onPlaySurah })
 
   return (
     <div className={`flex flex-col gap-3 w-full transition-all duration-300 ${isExpanded ? 'fixed inset-0 z-50 p-4 md:p-8 bg-black/90 backdrop-blur-xl overflow-y-auto' : ''}`} id="quran-page-viewer-root">
+
       {/* Top Controls Header */}
       <div className="flex flex-col gap-2 p-3 rounded-xl border border-[var(--border-color)] bg-[var(--bg-panel)] shadow-sm relative z-30">
         
-        {/* Row 1: Version Selector & Navigation Badges */}
+        {/* Row 1: Version Selector & Action Buttons */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           
-          {/* Version Switcher: Arabic / English / Dual */}
-          <div className="flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)]" id="quran-version-toggle-group">
+          {/* Version Switcher */}
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)]">
             <button
               type="button"
               onClick={() => setVersion('arabic')}
               className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-all ${
                 version === 'arabic' ? 'btn-active shadow-sm' : 'bg-transparent text-theme-muted hover:text-theme-primary'
               }`}
-              title="View Arabic Uthmanic Text"
-              id="quran-version-arabic"
             >
-              {t.versionArabic}
+              المصحف
             </button>
             <button
               type="button"
@@ -311,10 +274,8 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({ onPlaySurah })
               className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-all ${
                 version === 'english' ? 'btn-active shadow-sm' : 'bg-transparent text-theme-muted hover:text-theme-primary'
               }`}
-              title="View English Translation"
-              id="quran-version-english"
             >
-              {t.versionEnglish}
+              English
             </button>
             <button
               type="button"
@@ -322,57 +283,63 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({ onPlaySurah })
               className={`px-2 py-1 rounded text-[11px] font-semibold transition-all flex items-center gap-1 ${
                 version === 'dual' ? 'btn-active shadow-sm' : 'bg-transparent text-theme-muted hover:text-theme-primary'
               }`}
-              title="View Arabic & English Parallel"
-              id="quran-version-dual"
             >
-              <Languages className="w-3 h-3" /> {t.versionDual}
+              <Languages className="w-3 h-3" /> مزدوج
             </button>
           </div>
 
-          {/* Action buttons: Open Index modal + Fullscreen Expand */}
+          {/* Action buttons */}
           <div className="flex items-center gap-1.5 ml-auto">
+            {/* Asbab Nuzul Optional Toggle for Page */}
+            <button
+              type="button"
+              onClick={() => {
+                const firstAyah = ayahsArabic[0] || ayahsEnglish[0];
+                if (firstAyah) {
+                  handleOpenAsbabNuzul(firstAyah.surah.number, firstAyah.numberInSurah);
+                }
+              }}
+              className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/30 transition-all flex items-center gap-1 shadow-sm cursor-pointer"
+            >
+              <Info className="w-3.5 h-3.5" />
+              <span>أسباب النزول</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setIsIndexOpen(true)}
-              className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--border-color)] bg-[var(--bg-input)] hover:border-[var(--accent-primary)] text-theme-primary transition-all flex items-center gap-1.5 shadow-sm"
-              title={t.indexTitle}
-              id="quran-index-open-btn"
+              className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--border-color)] bg-[var(--bg-input)] hover:border-[var(--accent-primary)] text-theme-primary transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
             >
               <Book className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
-              <span>{t.indexBtn}</span>
+              <span>الفهرس</span>
             </button>
 
             <button
               type="button"
               onClick={() => setIsExpanded(!isExpanded)}
-              className="p-1.5 text-xs rounded-lg border border-[var(--border-color)] bg-[var(--bg-input)] hover:border-[var(--accent-secondary)] text-theme-muted hover:text-theme-primary transition-all"
-              title={isExpanded ? t.exitFullscreenBtn : t.fullscreenBtn}
-              id="quran-expand-toggle-btn"
+              className="p-1.5 text-xs rounded-lg border border-[var(--border-color)] bg-[var(--bg-input)] hover:border-[var(--accent-secondary)] text-theme-muted hover:text-theme-primary transition-all cursor-pointer"
             >
               {isExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
             </button>
           </div>
         </div>
 
-        {/* Row 2: Page Jump Controls (Previous, Next, Input, Quick Surah Select) */}
+        {/* Row 2: Page Jump Navigation */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-color)]/60">
           
-          {/* Prev / Next Buttons & Page Number Indicator */}
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => jumpToPage(currentPage - 1)}
               disabled={currentPage <= 1 || isLoading}
-              className="p-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-input)] hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed text-theme-primary transition-all flex items-center gap-1 text-xs"
-              title={t.prevPageBtn}
-              id="quran-prev-page-btn"
+              className="p-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-input)] hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed text-theme-primary transition-all flex items-center gap-1 text-xs cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4 rotate-rtl" />
-              <span className="hidden sm:inline">{t.prevPageBtn}</span>
+              <span className="hidden sm:inline">السابقة</span>
             </button>
 
             <div className="flex items-center gap-1.5 text-xs font-mono">
-              <span className="text-theme-muted">{t.pageLabel}</span>
+              <span className="text-theme-muted">صفحة</span>
               <span className="font-bold text-[var(--accent-secondary)] text-sm px-1.5 py-0.5 rounded bg-black/30 border border-[var(--border-color)]/50">
                 {currentPage}
               </span>
@@ -383,73 +350,14 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({ onPlaySurah })
               type="button"
               onClick={() => jumpToPage(currentPage + 1)}
               disabled={currentPage >= 604 || isLoading}
-              className="p-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-input)] hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed text-theme-primary transition-all flex items-center gap-1 text-xs"
-              title={t.nextPageBtn}
-              id="quran-next-page-btn"
+              className="p-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-input)] hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed text-theme-primary transition-all flex items-center gap-1 text-xs cursor-pointer"
             >
-              <span className="hidden sm:inline">{t.nextPageBtn}</span>
+              <span className="hidden sm:inline">التالية</span>
               <ChevronRight className="w-4 h-4 rotate-rtl" />
             </button>
           </div>
 
-          {/* Quick Jump Input & Quick Surah Dropdown */}
           <div className="flex items-center gap-1.5 relative z-40">
-            {/* Quick Surah Dropdown Picker */}
-            <div ref={quickSurahRef} className="relative z-50">
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !isQuickSurahOpen;
-                  setIsQuickSurahOpen(next);
-                  if (next) setTimeout(checkQuickSurahPosition, 0);
-                }}
-                className="px-2 py-1 text-[11px] rounded-lg border border-[var(--border-color)] bg-[var(--bg-input)] text-theme-primary hover:border-[var(--accent-primary)] transition-all flex items-center gap-1"
-                id="quran-quick-surah-btn"
-                title="Choose Surah"
-              >
-                <Layers className="w-3 h-3 text-[var(--accent-primary)]" />
-                <span className="max-w-[100px] truncate">
-                  {currentSurahs[0]?.englishName || 'Jump Surah'}
-                </span>
-              </button>
-
-              {isQuickSurahOpen && (
-                <div 
-                  className={`reciter-combobox-dropdown absolute right-0 overflow-y-auto rounded-xl border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-2xl p-1 z-[1000] quran-reader-scroll ${
-                    openQuickSurahUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-                  }`}
-                  id="quran-quick-surahs-list"
-                  style={{ 
-                    zIndex: 1000,
-                    maxHeight: `${quickSurahMaxHeight}px`
-                  }}
-                >
-                  <div className="p-1.5 text-[10px] font-mono text-theme-muted uppercase tracking-wider border-b border-[var(--border-color)]/40 flex justify-between">
-                    <span>Select Surah</span>
-                    <span>Page</span>
-                  </div>
-                  {QURAN_SURAHS.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => jumpToSurah(s)}
-                      className="w-full px-2 py-1.5 rounded text-left text-xs hover:bg-white/5 flex items-center justify-between text-theme-primary hover:text-[var(--accent-secondary)] transition-all"
-                    >
-                      <span className="truncate">
-                        <span className="text-theme-muted font-mono mr-1.5">{s.id}.</span>
-                        {s.name}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <span className="font-arabic-title text-xs text-theme-muted">{s.nameArabic}</span>
-                        <span className="text-[10px] font-mono px-1 rounded bg-black/40 text-[var(--accent-secondary)]">{s.page}</span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Direct Page Input */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -462,474 +370,238 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({ onPlaySurah })
                 type="number"
                 min={1}
                 max={604}
-                placeholder="Jump"
+                placeholder="انتقال"
                 value={inputPageNumber}
                 onChange={(e) => setInputPageNumber(e.target.value)}
                 className="w-14 px-1.5 py-1 text-xs text-center rounded-lg border border-[var(--border-color)] bg-[var(--bg-input)] text-theme-primary placeholder-theme-muted focus:outline-none focus:border-[var(--accent-primary)]"
-                title="Enter page number (1-604)"
-                id="quran-page-input-direct"
               />
               <button
                 type="submit"
                 className="px-2 py-1 text-xs font-semibold rounded-lg bg-[var(--accent-primary)]/20 hover:bg-[var(--accent-primary)]/40 text-theme-primary border border-[var(--accent-primary)]/40 transition-all cursor-pointer"
-                id="quran-page-go-btn"
               >
-                Go
+                انتقل
               </button>
             </form>
           </div>
-        </div>
 
-        {/* Info Strip: Current Surah(s) & Juz / Hizb info */}
-        <div className="flex flex-wrap items-center justify-between text-[11px] font-mono text-theme-muted px-1 pt-1">
-          <div className="flex items-center gap-2">
-            <span className="text-[var(--accent-primary)] font-semibold flex items-center gap-1">
-              <Sparkles className="w-3 h-3" />
-              {currentSurahs.map(s => `${s.englishName} (${s.name})`).join(', ') || 'Loading...'}
-            </span>
-            {onPlaySurah && currentSurahs[0] && (
-              <button
-                type="button"
-                onClick={() => onPlaySurah(currentSurahs[0].id)}
-                className="px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 hover:bg-white/10 text-[var(--accent-secondary)] border border-[var(--border-color)] transition-all cursor-pointer"
-                title="Play recitation of this Surah"
-              >
-                Listen
-              </button>
-            )}
-          </div>
-          <div className="flex items-center gap-3">
-            <span>Juz {pageMeta.juz}</span>
-            <span>•</span>
-            <span>Hizb {pageMeta.hizb}</span>
-          </div>
         </div>
 
       </div>
 
-      {/* Main Quran Page Content Reader */}
+      {/* Main Quran Page Content Reader with Authentic Madani Mushaf Styling */}
       <div 
-        className="quran-mushaf-paper rounded-xl p-4 md:p-6 min-h-[360px] flex flex-col justify-between relative z-10 overflow-hidden quran-reader-scroll" 
+        className="relative bg-[#fbf8ee] text-[#1c1917] dark:bg-emerald-950/90 dark:text-amber-50 rounded-2xl p-4 md:p-8 border-4 border-amber-600/40 shadow-2xl overflow-hidden flex flex-col justify-between"
         id="quran-mushaf-display-container"
-        style={{ minHeight: isExpanded ? 'calc(100vh - 180px)' : '380px' }}
+        style={{ minHeight: isExpanded ? 'calc(100vh - 180px)' : '480px' }}
       >
-        {/* Loading Spinner State */}
+        {/* Authentic Islamic Golden Border Frame */}
+        <div className="absolute inset-2 border-2 border-amber-500/30 rounded-xl pointer-events-none" />
+
+        {/* Top Page Header (Surah Name Right, Juz/Hizb Left) */}
+        <div className="flex items-center justify-between text-xs font-arabic-title text-amber-800 dark:text-amber-300 pb-3 border-b border-amber-500/30 mb-4 select-none">
+          <span className="font-bold">سورة {currentSurahs[0]?.name || '...'}</span>
+          <span className="text-[11px] font-mono">الجزء {pageMeta.juz} • الحزب {pageMeta.hizb}</span>
+        </div>
+
+        {/* Loading Spinner */}
         {isLoading && (
           <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px] flex flex-col items-center justify-center gap-2 z-10">
-            <div className="w-7 h-7 border-2 border-t-transparent border-[var(--accent-primary)] rounded-full animate-spin" />
-            <span className="text-xs font-mono text-theme-muted animate-pulse">Fetching Page {currentPage}...</span>
+            <div className="w-8 h-8 border-2 border-t-transparent border-amber-400 rounded-full animate-spin" />
+            <span className="text-xs font-mono text-amber-200 animate-pulse">جاري تحميل الصفحة {currentPage}...</span>
           </div>
         )}
 
-        {/* Error / Offline Alert State */}
-        {loadError && !isLoading && (
-          <div className="flex flex-col items-center justify-center text-center p-6 gap-3 my-auto">
-            <p className="text-sm text-red-400 max-w-sm">{loadError}</p>
-            <button
-              type="button"
-              onClick={() => {
-                const current = currentPage;
-                setCurrentPage(0);
-                setTimeout(() => setCurrentPage(current), 50);
-              }}
-              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/10 hover:bg-white/20 border border-[var(--border-color)] flex items-center gap-1 text-theme-primary transition-all cursor-pointer"
-            >
-              <RotateCw className="w-3.5 h-3.5" /> Retry Page
-            </button>
-          </div>
-        )}
+        {/* Verses Text Layout */}
+        {!loadError && ayahsArabic.length > 0 && (
+          <div className="flex-1 flex flex-col justify-center text-center leading-[2.6] font-quran-arabic text-xl md:text-2xl" dir="rtl">
+            {ayahsArabic.map((ayah, idx) => {
+              const isNewSurah = ayah.numberInSurah === 1;
+              const showBismillah = isNewSurah && ayah.surah.number !== 1 && ayah.surah.number !== 9;
+              const cleanedText = cleanArabicText(ayah);
 
-        {/* Page Verses Content Display */}
-        {!loadError && (ayahsArabic.length > 0 || ayahsEnglish.length > 0) && (
-          <div className="flex flex-col gap-5">
-            
-            {/* Version 1: Arabic Mushaf View */}
-            {version === 'arabic' && (
-              <div className="flex flex-col gap-4 text-right" dir="rtl">
-                {ayahsArabic.map((ayah, idx) => {
-                  const isNewSurah = ayah.numberInSurah === 1;
-                  const showBismillah = isNewSurah && ayah.surah.number !== 1 && ayah.surah.number !== 9;
-                  const cleanedText = cleanArabicText(ayah);
-
-                  return (
-                    <React.Fragment key={ayah.number || idx}>
-                      {/* Surah Beginning Frame */}
-                      {isNewSurah && (
-                        <div className="quran-surah-frame my-3 p-3 text-center border border-[var(--border-color)] rounded-xl shadow-inner select-none">
-                          <div className="font-arabic-title text-lg md:text-xl font-bold text-theme-primary">
-                            {ayah.surah.name}
-                          </div>
-                          <div className="text-[10px] font-mono text-theme-muted mt-0.5">
-                            {ayah.surah.englishName} • {ayah.surah.revelationType} • {ayah.surah.numberOfAyahs} آيات
-                          </div>
-                          {showBismillah && (
-                            <div className="font-quran-arabic text-base md:text-lg text-[var(--accent-secondary)] mt-2 font-normal">
-                              بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Continuous Arabic Verse Flow */}
-                      <span className="font-quran-arabic text-lg md:text-xl text-theme-primary leading-[2.4] hover:text-[var(--accent-secondary)] transition-colors inline">
-                        {cleanedText}
-                        <span className="quran-ayah-symbol" title={`Ayah ${ayah.numberInSurah}`}>
-                          <span className="mx-1 text-xs opacity-90">۝</span>
-                          <span className="text-[11px] font-mono font-bold text-[var(--accent-secondary)]">
-                            {toArabicNumerals(ayah.numberInSurah)}
-                          </span>
-                        </span>
-                      </span>
-                    </React.Fragment>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Version 2: English Translation View */}
-            {version === 'english' && (
-              <div className="flex flex-col gap-3 text-left" dir="ltr">
-                {ayahsEnglish.map((ayah, idx) => {
-                  const isNewSurah = ayah.numberInSurah === 1;
-                  const showBismillah = isNewSurah && ayah.surah.number !== 1 && ayah.surah.number !== 9;
-
-                  return (
-                    <div key={ayah.number || idx} className="flex flex-col gap-1.5">
-                      {/* Surah Header */}
-                      {isNewSurah && (
-                        <div className="quran-surah-frame my-3 p-3 text-center border border-[var(--border-color)] rounded-xl shadow-inner select-none">
-                          <div className="text-base md:text-lg font-bold text-theme-primary">
-                            Surah {ayah.surah.englishName} ({ayah.surah.name})
-                          </div>
-                          <div className="text-[11px] font-mono text-theme-muted mt-0.5">
-                            {ayah.surah.englishNameTranslation} • {ayah.surah.revelationType} • {ayah.surah.numberOfAyahs} Verses
-                          </div>
-                          {showBismillah && (
-                            <div className="text-xs font-serif italic text-[var(--accent-secondary)] mt-2">
-                              In the name of Allah, the Entirely Merciful, the Especially Merciful.
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Verse Text Card */}
-                      <div className="p-2.5 rounded-lg border border-[var(--border-color)]/50 bg-[var(--bg-panel)] hover:border-[var(--accent-secondary)]/50 transition-all flex gap-3 items-start">
-                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--accent-primary)]/20 text-[var(--accent-secondary)] border border-[var(--border-color)] flex-shrink-0 mt-0.5">
-                          {ayah.surah.number}:{ayah.numberInSurah}
-                        </span>
-                        <p className="text-xs md:text-sm text-theme-primary leading-relaxed">
-                          {ayah.text}
-                        </p>
+              return (
+                <React.Fragment key={ayah.number || idx}>
+                  {/* Surah Header Banner */}
+                  {isNewSurah && (
+                    <div className="my-4 py-2 px-4 rounded-xl bg-gradient-to-r from-amber-700/20 via-amber-600/30 to-amber-700/20 border border-amber-500/40 text-center select-none shadow-sm">
+                      <div className="font-arabic-title text-xl md:text-2xl font-bold text-amber-900 dark:text-amber-200">
+                        سورة {ayah.surah.name}
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Version 3: Dual Arabic & English Parallel View */}
-            {version === 'dual' && (
-              <div className="flex flex-col gap-4">
-                {ayahsArabic.map((arabicAyah, idx) => {
-                  const englishAyah = ayahsEnglish[idx];
-                  const isNewSurah = arabicAyah.numberInSurah === 1;
-                  const showBismillah = isNewSurah && arabicAyah.surah.number !== 1 && arabicAyah.surah.number !== 9;
-                  const cleanedText = cleanArabicText(arabicAyah);
-
-                  return (
-                    <div key={arabicAyah.number || idx} className="flex flex-col gap-2">
-                      {/* Surah Header */}
-                      {isNewSurah && (
-                        <div className="quran-surah-frame my-3 p-3 text-center border border-[var(--border-color)] rounded-xl shadow-inner select-none">
-                          <div className="flex items-center justify-center gap-3">
-                            <span className="font-arabic-title text-lg font-bold text-theme-primary">{arabicAyah.surah.name}</span>
-                            <span className="text-sm font-bold text-theme-muted">—</span>
-                            <span className="text-sm font-bold text-theme-primary">Surah {arabicAyah.surah.englishName}</span>
-                          </div>
-                          <div className="text-[10px] font-mono text-theme-muted mt-0.5">
-                            {arabicAyah.surah.revelationType} • {arabicAyah.surah.numberOfAyahs} Verses
-                          </div>
-                          {showBismillah && (
-                            <div className="mt-2 flex flex-col gap-1">
-                              <span className="font-quran-arabic text-base text-[var(--accent-secondary)]">
-                                بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
-                              </span>
-                              <span className="text-[11px] font-serif italic text-theme-muted">
-                                In the name of Allah, the Entirely Merciful, the Especially Merciful.
-                              </span>
-                            </div>
-                          )}
+                      <div className="text-xs font-mono text-amber-700 dark:text-amber-300/80 mt-0.5">
+                        {ayah.surah.revelationType === 'Meccan' ? 'مكية' : 'مدنية'} • {ayah.surah.numberOfAyahs} آيات
+                      </div>
+                      {showBismillah && (
+                        <div className="font-quran-arabic text-lg text-amber-800 dark:text-amber-300 mt-2">
+                          بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
                         </div>
                       )}
-
-                      {/* Verse Parallel Card */}
-                      <div className="p-3 rounded-xl border border-[var(--border-color)] bg-[var(--bg-panel)] hover:border-[var(--accent-secondary)]/60 transition-all flex flex-col gap-2 shadow-sm">
-                        <div className="flex items-center justify-between border-b border-[var(--border-color)]/30 pb-1">
-                          <span className="text-[10px] font-mono font-bold text-[var(--accent-secondary)]">
-                            Ayah {arabicAyah.surah.number}:{arabicAyah.numberInSurah}
-                          </span>
-                          <span className="text-[10px] font-mono text-theme-muted">
-                            Juz {arabicAyah.juz}
-                          </span>
-                        </div>
-                        {/* Arabic text */}
-                        <p className="font-quran-arabic text-base md:text-lg text-theme-primary text-right leading-loose" dir="rtl">
-                          {cleanedText}
-                        </p>
-                        {/* English translation */}
-                        {englishAyah && (
-                          <p className="text-xs md:text-sm text-theme-muted text-left leading-relaxed pt-1 border-t border-[var(--border-color)]/20" dir="ltr">
-                            {englishAyah.text}
-                          </p>
-                        )}
-                      </div>
                     </div>
-                  );
-                })}
-              </div>
-            )}
+                  )}
 
+                  {/* Clickable Ayah Token */}
+                  <span
+                    onClick={() => setActiveAyahMenu({ surah: ayah.surah.number, ayah: ayah.numberInSurah, text: cleanedText })}
+                    className="inline cursor-pointer hover:bg-amber-500/20 hover:text-amber-900 dark:hover:text-amber-300 rounded px-1 transition-all py-0.5"
+                    title={`انقر لعرض التفسير وأسباب النزول (الآية ${ayah.numberInSurah})`}
+                  >
+                    {cleanedText}
+                    <span className="inline-flex items-center justify-center mx-1 text-amber-600 dark:text-amber-400 font-bold select-none text-base">
+                      ﴿{toArabicNumerals(ayah.numberInSurah)}﴾
+                    </span>
+                  </span>
+                </React.Fragment>
+              );
+            })}
           </div>
         )}
 
-        {/* Bottom Page Navigation Bar */}
-        <div className="flex items-center justify-between pt-4 mt-6 border-t border-[var(--border-color)]/60 text-xs">
-          <button
-            type="button"
-            onClick={() => jumpToPage(currentPage - 1)}
-            disabled={currentPage <= 1 || isLoading}
-            className="px-3 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-input)] hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed text-theme-primary transition-all flex items-center gap-1"
-          >
-            <ChevronLeft className="w-3.5 h-3.5" /> Previous
-          </button>
-
-          <span className="font-mono text-theme-muted text-[11px]">
-            — Page {currentPage} of 604 —
-          </span>
-
-          <button
-            type="button"
-            onClick={() => jumpToPage(currentPage + 1)}
-            disabled={currentPage >= 604 || isLoading}
-            className="px-3 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-input)] hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed text-theme-primary transition-all flex items-center gap-1"
-          >
-            Next <ChevronRight className="w-3.5 h-3.5" />
-          </button>
+        {/* Bottom Page Footer (Page Number Centered) */}
+        <div className="flex items-center justify-center pt-3 border-t border-amber-500/30 mt-4 text-xs font-mono font-bold text-amber-800 dark:text-amber-300 select-none">
+          <span>{currentPage}</span>
         </div>
+
       </div>
 
-      {/* Index Modal: Jump to Surah / Juz / Page */}
+      {/* Clicked Ayah Menu Modal */}
+      {activeAyahMenu && (
+        <div className="fixed inset-0 z-[200] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-emerald-950 border border-emerald-600 rounded-2xl p-6 max-w-lg w-full text-amber-100 shadow-2xl flex flex-col gap-4 animate-scaleUp">
+            <div className="flex items-center justify-between border-b border-emerald-800 pb-3">
+              <span className="font-bold text-amber-300 text-sm">
+                سورة {QURAN_SURAHS.find(s => s.id === activeAyahMenu.surah)?.nameArabic} - الآية {activeAyahMenu.ayah}
+              </span>
+              <button onClick={() => setActiveAyahMenu(null)} className="text-emerald-400 hover:text-amber-200">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="font-quran-arabic text-lg text-amber-200 text-right leading-relaxed bg-emerald-900/40 p-3 rounded-xl border border-emerald-800">
+              {activeAyahMenu.text} ﴿{toArabicNumerals(activeAyahMenu.ayah)}﴾
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+              <button
+                onClick={() => {
+                  const menu = activeAyahMenu;
+                  setActiveAyahMenu(null);
+                  if (onOpenTafseer) {
+                    onOpenTafseer(menu.surah, menu.ayah);
+                  }
+                }}
+                className="flex items-center justify-center gap-2 p-3 rounded-xl bg-amber-500/20 border border-amber-400 hover:bg-amber-500/30 text-amber-200 font-bold text-xs cursor-pointer"
+              >
+                <BookOpen className="w-4 h-4 text-amber-400" />
+                <span>فتح التفسير</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  const menu = activeAyahMenu;
+                  setActiveAyahMenu(null);
+                  handleOpenAsbabNuzul(menu.surah, menu.ayah);
+                }}
+                className="flex items-center justify-center gap-2 p-3 rounded-xl bg-emerald-900 border border-emerald-700 hover:bg-emerald-800 text-emerald-200 font-bold text-xs cursor-pointer"
+              >
+                <Info className="w-4 h-4 text-emerald-400" />
+                <span>أسباب النزول</span>
+              </button>
+
+              {onPlaySurah && (
+                <button
+                  onClick={() => {
+                    const menu = activeAyahMenu;
+                    setActiveAyahMenu(null);
+                    onPlaySurah(menu.surah);
+                  }}
+                  className="flex items-center justify-center gap-2 p-3 rounded-xl bg-emerald-900 border border-emerald-700 hover:bg-emerald-800 text-emerald-200 font-bold text-xs cursor-pointer"
+                >
+                  <Play className="w-4 h-4 text-amber-400" />
+                  <span>تلاوة السورة</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Asbab Nuzul Pop-up Modal */}
+      {isAsbabOpen && (
+        <div className="fixed inset-0 z-[200] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-emerald-950 border border-amber-500/50 rounded-2xl p-6 max-w-xl w-full text-amber-100 shadow-2xl flex flex-col gap-4 animate-scaleUp">
+            <div className="flex items-center justify-between border-b border-emerald-800 pb-3">
+              <div className="flex items-center gap-2 text-amber-300 font-bold text-base">
+                <Info className="w-5 h-5 text-amber-400" />
+                <span>أسباب النزول (السياق التاريخي للآيات)</span>
+              </div>
+              <button onClick={() => setIsAsbabOpen(false)} className="text-emerald-400 hover:text-amber-200 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 bg-emerald-900/40 rounded-xl border border-emerald-800 min-h-[120px] text-right font-serif text-sm leading-relaxed text-emerald-100 max-h-[60vh] overflow-y-auto">
+              {asbabLoading ? (
+                <div className="flex items-center justify-center gap-2 py-8 text-amber-300">
+                  <RotateCw className="w-5 h-5 animate-spin" />
+                  <span>جاري تحميل أسباب النزول...</span>
+                </div>
+              ) : (
+                <p className="whitespace-pre-line">{asbabText}</p>
+              )}
+            </div>
+
+            <button
+              onClick={() => setIsAsbabOpen(false)}
+              className="w-full py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-amber-200 font-bold text-xs transition-colors cursor-pointer"
+            >
+              إغلاق
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Index Modal */}
       {isIndexOpen && (
-        <div className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 md:p-6" id="quran-index-modal-overlay">
-          <div className="w-full max-w-lg rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-2xl flex flex-col max-h-[85vh] overflow-hidden">
-            
-            {/* Modal Header */}
-            <div className="flex items-center justify-between p-4 border-b border-[var(--border-color)] bg-[var(--bg-panel)]">
-              <div className="flex items-center gap-2">
-                <Book className="w-4 h-4 text-[var(--accent-secondary)]" />
-                <h3 className="text-sm font-bold uppercase tracking-wider text-theme-primary">
-                  {t.indexTitle}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsIndexOpen(false)}
-                className="p-1 rounded-lg hover:bg-white/10 text-theme-muted hover:text-theme-primary transition-all"
-                title={t.closeModal}
-                id="quran-index-close-btn"
-              >
-                <X className="w-4 h-4" />
+        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-emerald-950 border border-emerald-700 rounded-2xl p-6 max-w-2xl w-full max-h-[85vh] flex flex-col gap-4 text-amber-100 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-emerald-800 pb-3">
+              <span className="font-bold text-amber-300 text-base flex items-center gap-2">
+                <Book className="w-5 h-5 text-amber-400" />
+                <span>فهرس سور القرآن الكريم</span>
+              </span>
+              <button onClick={() => setIsIndexOpen(false)} className="text-emerald-400 hover:text-amber-200 cursor-pointer">
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Modal Tabs (Surahs / Juz / Direct Page) */}
-            <div className="flex border-b border-[var(--border-color)] bg-[var(--bg-input)] p-1 gap-1">
-              <button
-                type="button"
-                onClick={() => setIndexTab('surah')}
-                className={`flex-1 py-1.5 text-xs font-bold uppercase rounded-lg transition-all ${
-                  indexTab === 'surah' ? 'btn-active shadow-sm' : 'text-theme-muted hover:text-theme-primary'
-                }`}
-                id="quran-index-tab-surah"
-              >
-                {t.tabBySurah}
-              </button>
-              <button
-                type="button"
-                onClick={() => setIndexTab('juz')}
-                className={`flex-1 py-1.5 text-xs font-bold uppercase rounded-lg transition-all ${
-                  indexTab === 'juz' ? 'btn-active shadow-sm' : 'text-theme-muted hover:text-theme-primary'
-                }`}
-                id="quran-index-tab-juz"
-              >
-                {t.tabByJuz}
-              </button>
-              <button
-                type="button"
-                onClick={() => setIndexTab('page')}
-                className={`flex-1 py-1.5 text-xs font-bold uppercase rounded-lg transition-all ${
-                  indexTab === 'page' ? 'btn-active shadow-sm' : 'text-theme-muted hover:text-theme-primary'
-                }`}
-                id="quran-index-tab-page"
-              >
-                {t.tabByPage}
-              </button>
-            </div>
+            <input
+              type="text"
+              placeholder="ابحث باسم السورة أو رقم الصفحة..."
+              value={surahFilterQuery}
+              onChange={(e) => setSurahFilterQuery(e.target.value)}
+              className="w-full px-3 py-2 text-xs rounded-xl bg-emerald-900/60 border border-emerald-700 text-amber-100 placeholder-emerald-400 focus:outline-none focus:border-amber-400"
+            />
 
-            {/* Tab 1: Surahs Index List */}
-            {indexTab === 'surah' && (
-              <div className="flex flex-col flex-1 overflow-hidden p-3 gap-3">
-                {/* Search Input */}
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-theme-muted" />
-                  <input
-                    type="text"
-                    placeholder={t.searchSurahPlaceholder}
-                    value={surahFilterQuery}
-                    onChange={(e) => setSurahFilterQuery(e.target.value)}
-                    className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] text-theme-primary placeholder-theme-muted focus:outline-none focus:border-[var(--accent-primary)]"
-                    id="quran-surah-index-search"
-                  />
-                </div>
-
-                {/* Surah List */}
-                <div className="flex-1 overflow-y-auto flex flex-col gap-1 pr-1 quran-reader-scroll" id="quran-surahs-index-list">
-                  {filteredSurahs.map((surah) => (
-                    <button
-                      key={surah.id}
-                      type="button"
-                      onClick={() => jumpToSurah(surah)}
-                      className="w-full p-2.5 rounded-xl border border-[var(--border-color)]/40 hover:border-[var(--accent-secondary)] bg-[var(--bg-panel)] hover:bg-white/5 flex items-center justify-between text-left transition-all cursor-pointer group"
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="w-6 h-6 rounded-full bg-black/40 border border-[var(--border-color)] flex items-center justify-center text-[10px] font-mono text-[var(--accent-primary)] font-bold">
-                          {surah.id}
-                        </span>
-                        <div className="flex flex-col">
-                          <span className="text-xs font-bold text-theme-primary group-hover:text-[var(--accent-secondary)] transition-colors">
-                            {surah.name}
-                          </span>
-                          <span className="text-[10px] text-theme-muted">
-                            {surah.verses} Verses
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <span className="font-arabic-title text-sm text-theme-primary">
-                          {surah.nameArabic}
-                        </span>
-                        <span className="px-2 py-0.5 text-[10px] font-mono font-bold rounded-lg bg-[var(--accent-secondary)]/15 text-[var(--accent-secondary)] border border-[var(--border-color)]">
-                          Page {surah.page}
-                        </span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Tab 2: Juz Index List */}
-            {indexTab === 'juz' && (
-              <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-1.5 quran-reader-scroll" id="quran-juz-index-list">
-                {QURAN_JUZS.map((j) => (
-                  <button
-                    key={j.juz}
-                    type="button"
-                    onClick={() => jumpToPage(j.page)}
-                    className="w-full p-2.5 rounded-xl border border-[var(--border-color)]/40 hover:border-[var(--accent-primary)] bg-[var(--bg-panel)] hover:bg-white/5 flex items-center justify-between text-left transition-all cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="w-6 h-6 rounded-full bg-black/40 border border-[var(--border-color)] flex items-center justify-center text-[10px] font-mono text-[var(--accent-secondary)] font-bold">
-                        {j.juz}
-                      </span>
-                      <div className="flex flex-col">
-                        <span className="text-xs font-bold text-theme-primary group-hover:text-[var(--accent-primary)] transition-colors">
-                          Juz {j.juz}
-                        </span>
-                        <span className="text-[10px] text-theme-muted font-serif">
-                          {j.nameEnglish}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <span className="font-arabic-title text-sm text-theme-primary">
-                        {j.nameArabic}
-                      </span>
-                      <span className="px-2 py-0.5 text-[10px] font-mono font-bold rounded-lg bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] border border-[var(--border-color)]">
-                        Page {j.page}
-                      </span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {/* Tab 3: Pages Direct Grid & Input */}
-            {indexTab === 'page' && (
-              <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4 quran-reader-scroll" id="quran-pages-index-grid">
-                <div className="flex flex-col gap-2 p-3 rounded-xl border border-[var(--border-color)] bg-[var(--bg-panel)]">
-                  <span className="text-xs font-semibold text-theme-primary">Jump to Exact Page Number</span>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      min={1}
-                      max={604}
-                      placeholder="Page (1 - 604)"
-                      value={inputPageNumber}
-                      onChange={(e) => setInputPageNumber(e.target.value)}
-                      className="flex-1 px-3 py-2 text-xs rounded-xl border border-[var(--border-color)] bg-[var(--bg-input)] text-theme-primary focus:outline-none focus:border-[var(--accent-primary)]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const p = parseInt(inputPageNumber, 10);
-                        if (!isNaN(p)) jumpToPage(p);
-                      }}
-                      className="px-4 py-2 text-xs font-bold uppercase rounded-xl btn-active transition-all cursor-pointer flex items-center gap-1"
-                    >
-                      Jump <ArrowRight className="w-3 h-3" />
-                    </button>
+            <div className="flex-1 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 pr-1">
+              {QURAN_SURAHS.filter(s =>
+                !surahFilterQuery ||
+                s.name.toLowerCase().includes(surahFilterQuery.toLowerCase()) ||
+                s.nameArabic.includes(surahFilterQuery) ||
+                String(s.id) === surahFilterQuery ||
+                String(s.page) === surahFilterQuery
+              ).map(s => (
+                <button
+                  key={s.id}
+                  onClick={() => jumpToSurah(s)}
+                  className="p-3 rounded-xl bg-emerald-900/40 hover:bg-emerald-800/60 border border-emerald-800 flex items-center justify-between text-right cursor-pointer transition-colors"
+                >
+                  <div>
+                    <div className="font-bold text-amber-200 text-sm">{s.id}. سورة {s.nameArabic}</div>
+                    <div className="text-[11px] text-emerald-300">{s.name} • {s.verses} آيات</div>
                   </div>
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  <span className="text-[10px] font-mono text-theme-muted uppercase tracking-wider">
-                    Quick Milestones
-                  </span>
-                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                    {[1, 2, 50, 77, 106, 128, 151, 177, 187, 208, 293, 342, 440, 502, 562, 582, 600, 604].map((p) => (
-                      <button
-                        key={p}
-                        type="button"
-                        onClick={() => jumpToPage(p)}
-                        className={`p-2 rounded-lg text-xs font-mono font-bold border transition-all text-center ${
-                          currentPage === p 
-                            ? 'btn-active shadow-sm' 
-                            : 'border-[var(--border-color)]/50 bg-[var(--bg-input)] hover:border-[var(--accent-secondary)] text-theme-primary'
-                        }`}
-                      >
-                        p. {p}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Modal Footer */}
-            <div className="p-3 border-t border-[var(--border-color)] bg-[var(--bg-panel)] flex items-center justify-between text-[10px] font-mono text-theme-muted">
-              <span>Standard Madani Mushaf (604 pages)</span>
-              <button
-                type="button"
-                onClick={() => setIsIndexOpen(false)}
-                className="px-3 py-1 rounded-lg border border-[var(--border-color)] bg-transparent hover:bg-white/5 text-theme-primary"
-              >
-                Close
-              </button>
+                  <span className="px-2 py-1 rounded bg-black/40 text-amber-400 font-mono text-xs">صفحة {s.page}</span>
+                </button>
+              ))}
             </div>
-
           </div>
         </div>
       )}

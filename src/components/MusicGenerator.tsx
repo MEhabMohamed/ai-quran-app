@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import type { Song, LyricsLine } from '../types/music';
 import { Sparkles, Terminal, AudioLines, BookOpen, ChevronDown, WifiOff, Clock, Book, Radio, Search, X } from 'lucide-react';
 import { QuranPageViewer } from './QuranPageViewer';
+import { TafseerViewer } from './TafseerViewer';
 import { ContinuousStream, type StreamReciter } from './ContinuousStream';
 import { ReciterCombobox } from './ReciterCombobox';
 import { ALL_RECITERS, getQdcReciterId } from '../data/allReciters';
@@ -23,7 +24,7 @@ interface MusicGeneratorProps {
   onPrevStreamSurah?: () => void;
 }
 
-export type SearchSource = 'quran' | 'recitation' | 'pages' | 'stream';
+export type SearchSource = 'quran' | 'recitation' | 'pages' | 'stream' | 'tafseer';
 
 const DEFAULT_CHAPTERS = QURAN_SURAHS.map(s => ({
   id: s.id,
@@ -49,6 +50,8 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
 }) => {
   const { t, language } = useLanguage();
   const [searchSource, setSearchSource] = useState<SearchSource>('quran');
+  const [tafseerSurah, setTafseerSurah] = useState<number>(1);
+  const [tafseerAyah, setTafseerAyah] = useState<number>(1);
   const [addingTrackId, setAddingTrackId] = useState<string | null>(null);
   const [logs, setLogs] = useState<string[]>([]);
   const [chapters, setChapters] = useState<any[]>(DEFAULT_CHAPTERS);
@@ -513,6 +516,16 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
         </button>
         <button
           type="button"
+          onClick={() => selectSource('tafseer')}
+          className={`flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold uppercase transition-all cursor-pointer ${searchSource === 'tafseer' ? 'btn-active shadow-sm' : 'btn-inactive'
+            }`}
+          id="source-btn-tafseer"
+        >
+          <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+          <span>التفسير</span>
+        </button>
+        <button
+          type="button"
           onClick={() => selectSource('stream')}
           className={`flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold uppercase transition-all cursor-pointer ${searchSource === 'stream' ? 'btn-active shadow-sm' : 'btn-inactive'
             }`}
@@ -523,10 +536,27 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
         </button>
       </div>
 
-      {/* Main Mode Rendering: Pages Reader vs Continuous Stream vs Audio Stream Form */}
-      {searchSource === 'pages' ? (
+      {/* Main Mode Rendering: Pages Reader vs Tafseer vs Continuous Stream vs Audio Stream Form */}
+      {searchSource === 'tafseer' ? (
+        <div className="flex flex-col gap-3" id="quran-tafseer-section-wrapper">
+          <TafseerViewer
+            initialSurah={tafseerSurah}
+            initialAyah={tafseerAyah}
+            onNavigateToQuranPages={() => selectSource('pages')}
+          />
+        </div>
+      ) : searchSource === 'pages' ? (
         <div className="flex flex-col gap-3" id="quran-pages-section-wrapper">
-          <QuranPageViewer />
+          <QuranPageViewer
+            onPlaySurah={() => {
+              selectSource('stream');
+            }}
+            onOpenTafseer={(surah, ayah) => {
+              setTafseerSurah(surah);
+              setTafseerAyah(ayah);
+              selectSource('tafseer');
+            }}
+          />
         </div>
       ) : searchSource === 'stream' ? (
         <div className="flex flex-col gap-3" id="continuous-stream-section-wrapper">

@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import type { Song, ThemeId } from './types/music';
 import { AudioEngine } from './services/AudioEngine';
-import { SongTicker } from './components/SongTicker';
 import { MusicGenerator, type SearchSource } from './components/MusicGenerator';
 import { PlaylistManager, type RepeatMode } from './components/PlaylistManager';
 import { MediaControls } from './components/MediaControls';
@@ -158,6 +157,15 @@ function AppContent() {
       }
     }
   }, []);
+
+  // Stop recitation when switching to Quran pages tab
+  useEffect(() => {
+    if (activeSource === 'pages') {
+      audioEngine.current.stop();
+      setIsPlaying(false);
+      MediaNotificationService.stop();
+    }
+  }, [activeSource]);
 
   // Apply active theme class to document body
   useEffect(() => {
@@ -777,11 +785,6 @@ function AppContent() {
 
         {/* Right Hand: Deck Player & Visuals console (7 cols) */}
         <section className="lg:col-span-7 flex flex-col gap-4 justify-between overflow-visible lg:overflow-y-auto pr-0 lg:pr-1 relative z-10 w-full">
-
-          {/* Ticker HUD */}
-          <div className="glass-panel p-3 sm:p-4">
-            <SongTicker song={currentSong} isPlaying={isPlaying} />
-          </div>
 
           {/* Dedicated Recitation Station for Continuous Stream vs Lyrics/Ayahs Timeline for other sections */}
           {activeSource === 'stream' ? (
