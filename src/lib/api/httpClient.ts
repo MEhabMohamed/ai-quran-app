@@ -1,0 +1,57 @@
+export class ApiError extends Error {
+  status: number;
+  url: string;
+
+  constructor(message: string, status: number, url: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.url = url;
+  }
+}
+
+async function fetchJsonWithTimeout<T>(targetUrl: string, timeoutMs: number): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(targetUrl, { signal: controller.signal });
+    if (!res.ok) {
+      throw new ApiError(`HTTP ${res.status} fetching ${targetUrl}`, res.status, targetUrl);
+    }
+    return (await res.json()) as T;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function httpGetJson<T>(
+  url: string,
+  options: { timeoutMs?: number; retries?: number; cacheTtlMs?: number } = {}
+): Promise<T> {
+  const { timeoutMs = 12_000, retries = 1, cacheTtlMs = 300_000 } = options;
+  const ttlSec = Math.max(10, Math.round(cacheTtlMs / 1000));
+  const useProxy =
+    typeof window !== 'undefined' &&
+    window.location?.protocol?.startsWith('http') &&
+    cacheTtlMs > 0;
+  const proxyUrl = `/api/cache/fetch?url=${encodeURIComponent(url)}&ttl=${ttlSec}`;
+
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      if (useProxy) {
+        try {
+          return await fetchJsonWithTimeout<T>(proxyUrl, timeoutMs);
+        } catch (proxyErr) {
+          if (proxyErr instanceof ApiError && proxyErr.status >= 400 && proxyErr.status < 500 && proxyErr.status !== 404) {
+            throw proxyErr;
+          }
+        }
+      }
+      return await fetchJsonWithTimeout<T>(url, timeoutMs);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError;
+}

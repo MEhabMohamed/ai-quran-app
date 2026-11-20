@@ -16,6 +16,7 @@
 # debugging stack traces.
 #-keepattributes SourceFile,LineNumberTable
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep custom Capacitor plugin and media service if R8 minification is enabled
+-keep class com.quranwithverses.MediaNotificationPlugin { *; }
+-keep class com.quranwithverses.MediaNotificationService { *; }
+

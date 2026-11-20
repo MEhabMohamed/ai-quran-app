@@ -4,7 +4,7 @@ import { AudioEngine } from './services/AudioEngine';
 import { MusicGenerator, type SearchSource } from './components/MusicGenerator';
 import { PlaylistManager, type RepeatMode } from './components/PlaylistManager';
 import { MediaControls } from './components/MediaControls';
-import { Radio, Languages, RotateCw, User, SkipForward, Sparkles } from 'lucide-react';
+import { Radio, Languages, RotateCw, User, SkipForward, Sparkles, Bell, BellOff } from 'lucide-react';
 import { LanguageProvider, useLanguage } from './services/i18n';
 import { QURAN_SURAHS } from './data/quranMetadata';
 import { 
@@ -41,6 +41,9 @@ function AppContent() {
   const [currentSongId, setCurrentSongId] = useState<string | null>(() => savedState?.currentSongId || null);
   const [activeTheme, setActiveTheme] = useState<ThemeId>(() => savedState?.activeTheme || 'mushaf');
   const [activeSource, setActiveSource] = useState<SearchSource>(() => savedState?.activeSource || 'quran');
+  const [notificationControlsEnabled, setNotificationControlsEnabled] = useState<boolean>(
+    () => savedState?.notificationControlsEnabled ?? true
+  );
 
   // Continuous Stream State
   const [isStreaming, setIsStreaming] = useState<boolean>(() => Boolean(savedState?.isStreaming));
@@ -125,12 +128,21 @@ function AppContent() {
         streamReciterMode,
         streamReciter,
         streamTrack,
+        notificationControlsEnabled,
       };
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(stateToPersist));
     } catch (e) {
       console.warn("Failed to persist app state:", e);
     }
-  }, [songs, currentSongId, activeTheme, activeSource, isStreaming, streamSurah, streamReciterMode, streamReciter, streamTrack]);
+  }, [songs, currentSongId, activeTheme, activeSource, isStreaming, streamSurah, streamReciterMode, streamReciter, streamTrack, notificationControlsEnabled]);
+
+  // Sync mobile notification control panel toggle with native Android & Web MediaSession service
+  useEffect(() => {
+    MediaNotificationService.setEnabled(notificationControlsEnabled);
+    if (notificationControlsEnabled && currentSongRef.current) {
+      MediaNotificationService.update(currentSongRef.current, isPlayingRef.current);
+    }
+  }, [notificationControlsEnabled]);
 
   // Lyric Scrolling State
   const [currentLyricText, setCurrentLyricText] = useState('No Audio Loaded');
@@ -687,6 +699,34 @@ function AppContent() {
 
         {/* Header Controls: Language Switcher & Theme Select */}
         <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap justify-center sm:justify-end w-full sm:w-auto" id="header-controls-group">
+          {/* Mobile Notification Control Panel Toggle */}
+          <button
+            id="notification-panel-toggle-btn"
+            type="button"
+            onClick={() => setNotificationControlsEnabled(prev => !prev)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-all shadow-sm cursor-pointer ${
+              notificationControlsEnabled
+                ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-theme-primary'
+                : 'border-[var(--border-color)] bg-[var(--bg-panel)] text-theme-muted hover:border-[var(--accent-primary)]'
+            }`}
+            title={
+              language === 'ar'
+                ? 'إظهار أو إخفاء لوحة التحكم في إشعارات الهاتف'
+                : 'Show or hide playback controls in mobile notifications'
+            }
+          >
+            {notificationControlsEnabled ? (
+              <Bell className="w-4 h-4 text-[var(--accent-secondary)]" />
+            ) : (
+              <BellOff className="w-4 h-4 text-theme-muted" />
+            )}
+            <span>
+              {language === 'ar'
+                ? (notificationControlsEnabled ? 'إشعار التحكم: مفعل' : 'إشعار التحكم: متوقف')
+                : (notificationControlsEnabled ? 'Notification Controls: ON' : 'Notification Controls: OFF')}
+            </span>
+          </button>
+
           {/* Language Switch Button */}
           <button
             id="lang-toggle-btn"

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import type { Song, LyricsLine } from '../types/music';
-import { Sparkles, Terminal, AudioLines, BookOpen, ChevronDown, WifiOff, Clock, Book, Radio, Search, X } from 'lucide-react';
+import { Sparkles, AudioLines, BookOpen, ChevronDown, WifiOff, Clock, Book, Radio, Search, X } from 'lucide-react';
 import { QuranPageViewer } from './QuranPageViewer';
 import { TafseerViewer } from './TafseerViewer';
 import { ContinuousStream, type StreamReciter } from './ContinuousStream';
@@ -53,7 +53,7 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
   const [tafseerSurah, setTafseerSurah] = useState<number>(1);
   const [tafseerAyah, setTafseerAyah] = useState<number>(1);
   const [addingTrackId, setAddingTrackId] = useState<string | null>(null);
-  const [logs, setLogs] = useState<string[]>([]);
+  const [, setLogs] = useState<string[]>([]);
   const [chapters, setChapters] = useState<any[]>(DEFAULT_CHAPTERS);
   
   // Unified reciter selection from all 241 reciters (Default: 30 - Saad Al-Ghamdi / سعد الغامدي)
@@ -154,15 +154,6 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
-
-  const consoleContainerRef = useRef<HTMLDivElement | null>(null);
-
-  // Scroll terminal logs to bottom internally
-  useEffect(() => {
-    if (consoleContainerRef.current) {
-      consoleContainerRef.current.scrollTop = consoleContainerRef.current.scrollHeight;
-    }
-  }, [logs]);
 
   // Optionally fetch rich metadata for chapters from Quran.com API
   useEffect(() => {
@@ -770,23 +761,6 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
         )}
       </div>
       )}
-
-      {/* Terminal Log Console */}
-      {addingTrackId !== null || logs.length > 0 ? (
-        <div className="w-full border border-[var(--border-color)] rounded-xl bg-black/80 p-3 h-32 flex flex-col font-mono text-[10px] text-green-400 overflow-hidden relative shadow-inner">
-          <div className="flex items-center justify-between border-b border-[var(--border-color)]/30 pb-1 mb-1 text-[9px] text-zinc-500 select-none">
-            <span className="flex items-center gap-1"><Terminal className="w-3 h-3 text-zinc-400" /> MUSIC HUD CONSOLE</span>
-            {addingTrackId !== null && <span className="animate-pulse text-green-500">PROCESSING...</span>}
-          </div>
-          <div ref={consoleContainerRef} className="flex-1 overflow-y-auto flex flex-col gap-1 pr-1">
-            {logs.map((log, idx) => (
-              <div key={idx} className="leading-relaxed">
-                {log}
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 };

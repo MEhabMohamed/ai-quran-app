@@ -5,11 +5,11 @@ const config: CapacitorConfig = {
   appName: 'Quran with verses',
   webDir: 'dist',
   server: {
-    cleartext: true,
+    cleartext: false,
     androidScheme: 'https'
   },
   android: {
-    allowMixedContent: true
+    allowMixedContent: false
   }
 };
 

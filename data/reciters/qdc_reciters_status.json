@@ -1,0 +1,170 @@
+[
+  {
+    "id": 97,
+    "name": "Yasser Ad Dussary",
+    "style": {
+      "name": "Murattal",
+      "language_name": "english",
+      "description": "Murattal is Quranic recitation at a slower pace, used for study and practice."
+    },
+    "hasUrl": true,
+    "hasTimings": true,
+    "audioUrl": "https://download.quranicaudio.com/quran/yasser_ad-dussary//001.mp3"
+  },
+  {
+    "id": 2,
+    "name": "AbdulBaset AbdulSamad",
+    "style": {
+      "name": "Murattal",
+      "language_name": "english",
+      "description": "Murattal is Quranic recitation at a slower pace, used for study and practice."
+    },
+    "hasUrl": true,
+    "hasTimings": true,
+    "audioUrl": "https://download.quranicaudio.com/qdc/abdul_baset/murattal/1.mp3"
+  },
+  {
+    "id": 3,
+    "name": "Abdur-Rahman as-Sudais",
+    "style": {
+      "name": "Murattal",
+      "language_name": "english",
+      "description": "Murattal is Quranic recitation at a slower pace, used for study and practice."
+    },
+    "hasUrl": true,
+    "hasTimings": true,
+    "audioUrl": "https://download.quranicaudio.com/qdc/abdurrahmaan_as_sudais/murattal/1.mp3"
+  },
+  {
+    "id": 4,
+    "name": "Abu Bakr al-Shatri",
+    "style": {
+      "name": "Murattal",
+      "language_name": "english",
+      "description": "Murattal is Quranic recitation at a slower pace, used for study and practice."
+    },
+    "hasUrl": true,
+    "hasTimings": true,
+    "audioUrl": "https://download.quranicaudio.com/qdc/abu_bakr_shatri/murattal/1.mp3"
+  },
+  {
+    "id": 5,
+    "name": "Hani ar-Rifai",
+    "style": {
+      "name": "Murattal",
+      "language_name": "english",
+      "description": "Murattal is Quranic recitation at a slower pace, used for study and practice."
+    },
+    "hasUrl": true,
+    "hasTimings": true,
+    "audioUrl": "https://download.quranicaudio.com/qdc/hani_ar_rifai/murattal/1.mp3"
+  },
+  {
+    "id": 6,
+    "name": "Mahmoud Khalil Al-Husary",
+    "style": {
+      "name": "Murattal",
+      "language_name": "english",
+      "description": "Murattal is Quranic recitation at a slower pace, used for study and practice."
+    },
+    "hasUrl": true,
+    "hasTimings": true,
+    "audioUrl": "https://download.quranicaudio.com/qdc/khalil_al_husary/murattal/1.mp3"
+  },
+  {
+    "id": 10,
+    "name": "Sa'ud ash-Shuraim",
+    "style": {
+      "name": "Murattal",
+      "language_name": "english",
+      "description": "Murattal is Quranic recitation at a slower pace, used for study and practice."
+    },
+    "hasUrl": true,
+    "hasTimings": true,
+    "audioUrl": "https://download.quranicaudio.com/qdc/saud_ash-shuraym/murattal/001.mp3"
+  },
+  {
+    "id": 161,
+    "name": "Khalifah Al Tunaiji",
+    "style": {
+      "name": "Murattal",
+      "language_name": "english",
+      "description": "Murattal is Quranic recitation at a slower pace, used for study and practice."
+    },
+    "hasUrl": true,
+    "hasTimings": true,
+    "audioUrl": "https://download.quranicaudio.com/qdc/khalifah_taniji/murattal/1.mp3"
+  },
+  {
+    "id": 1,
+    "name": "AbdulBaset AbdulSamad",
+    "style": {
+      "name": "Mujawwad",
+      "language_name": "english",
+      "description": "Mujawwad is a melodic style of Holy Quran recitation."
+    },
+    "hasUrl": true,
+    "hasTimings": true,
+    "audioUrl": "https://download.quranicaudio.com/qdc/abdul_baset/mujawwad/1.mp3"
+  },
+  {
+    "id": 7,
+    "name": "Mishari Rashid al-`Afasy",
+    "style": {
+      "name": "Murattal",
+      "language_name": "english",
+      "description": "Murattal is Quranic recitation at a slower pace, used for study and practice."
+    },
+    "hasUrl": true,
+    "hasTimings": true,
+    "audioUrl": "https://download.quranicaudio.com/qdc/mishari_al_afasy/murattal/1.mp3"
+  },
+  {
+    "id": 9,
+    "name": "Mohamed Siddiq al-Minshawi",
+    "style": {
+      "name": "Murattal",
+      "language_name": "english",
+      "description": "Murattal is Quranic recitation at a slower pace, used for study and practice."
+    },
+    "hasUrl": true,
+    "hasTimings": true,
+    "audioUrl": "https://download.quranicaudio.com/qdc/siddiq_minshawi/murattal/1.mp3"
+  },
+  {
+    "id": 12,
+    "name": "Mahmoud Khalil Al-Husary",
+    "style": {
+      "name": "Muallim",
+      "language_name": "english",
+      "description": "Muallim is a teaching style recitation of the Holy Quran."
+    },
+    "hasUrl": true,
+    "hasTimings": true,
+    "audioUrl": "https://download.quranicaudio.com/qdc/khalil_al_husary/muallim/1.mp3"
+  },
+  {
+    "id": 168,
+    "name": "Mohamed Siddiq al-Minshawi",
+    "style": {
+      "name": "Kids repeat",
+      "language_name": "english",
+      "description": "Kids repeat after the qari"
+    },
+    "hasUrl": true,
+    "hasTimings": true,
+    "audioUrl": "https://download.quranicaudio.com/qdc/siddiq_minshawi/kids_repeat/1.mp3"
+  },
+  {
+    "id": 173,
+    "name": "Mishari Rashid al-`Afasy",
+    "style": {
+      "name": "Murattal",
+      "language_name": "english",
+      "description": "Murattal is Quranic recitation at a slower pace, used for study and practice."
+    },
+    "hasUrl": true,
+    "hasTimings": true,
+    "audioUrl": "https://download.quranicaudio.com/qdc/mishari_al_afasy/streaming/mp3/1.mp3"
+  }
+]

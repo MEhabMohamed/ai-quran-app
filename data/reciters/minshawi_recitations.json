@@ -1,0 +1,20 @@
+[
+  {
+    "id": 9,
+    "reciter_name": "Mohamed Siddiq al-Minshawi",
+    "style": "Murattal",
+    "translated_name": {
+      "name": "Mohamed Siddiq al-Minshawi",
+      "language_name": "english"
+    }
+  },
+  {
+    "id": 8,
+    "reciter_name": "Mohamed Siddiq al-Minshawi",
+    "style": "Mujawwad",
+    "translated_name": {
+      "name": "Mohamed Siddiq al-Minshawi",
+      "language_name": "english"
+    }
+  }
+]

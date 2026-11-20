@@ -2,6 +2,7 @@ import { QURAN_SURAHS } from '../data/quranMetadata';
 import { getQdcReciterId, type ReciterItem } from '../data/allReciters';
 import type { Song, LyricsLine } from '../types/music';
 import { getValidReciterForSurah, getSurahFallbackUrls } from '../components/ContinuousStream';
+import { quranApiService } from '../app/quran/quranApi.service';
 
 /**
  * Creates a track for Recitation Only mode instantly.
@@ -71,38 +72,23 @@ export async function fetchQuranWithAyatTrack(
   let translationAyahs: any[] = [];
 
   try {
-    const [resArabic, resTrans] = await Promise.all([
-      fetch(`https://api.alquran.cloud/v1/surah/${surahNum}/quran-uthmani`).catch(() => null),
-      fetch(`https://api.alquran.cloud/v1/surah/${surahNum}/en.sahih`).catch(() => null)
+    const [ar, en] = await Promise.all([
+      quranApiService.getSurahArabic(surahNum).catch(() => []),
+      quranApiService.getSurahEnglish(surahNum).catch(() => []),
     ]);
-
-    if (resArabic && resArabic.ok) {
-      const jsonArabic = await resArabic.json();
-      if (jsonArabic && jsonArabic.code === 200 && jsonArabic.data && jsonArabic.data.ayahs) {
-        arabicAyahs = jsonArabic.data.ayahs;
-      }
-    }
-    if (resTrans && resTrans.ok) {
-      const jsonTrans = await resTrans.json();
-      if (jsonTrans && jsonTrans.code === 200 && jsonTrans.data && jsonTrans.data.ayahs) {
-        translationAyahs = jsonTrans.data.ayahs;
-      }
-    }
+    arabicAyahs = ar;
+    translationAyahs = en;
 
     const qdcId = reciter.qdcId || getQdcReciterId(reciter);
     if (qdcId) {
       try {
-        const resAudio = await fetch(`https://api.qurancdn.com/api/qdc/audio/reciters/${qdcId}/audio_files?chapter=${surahNum}&segments=true`);
-        if (resAudio.ok) {
-          const json = await resAudio.json();
-          const audioFile = json.audio_files?.[0];
-          if (audioFile && audioFile.verse_timings && audioFile.verse_timings.length > 0) {
-            verseTimings = audioFile.verse_timings;
-            if (audioFile.audio_url) {
-              audioUrl = audioFile.audio_url;
-            }
-            apiDuration = audioFile.duration ? (audioFile.duration / 1000) : 0;
+        const audioFile = await quranApiService.getReciterAudioSegments(qdcId, surahNum);
+        if (audioFile && audioFile.verse_timings && audioFile.verse_timings.length > 0) {
+          verseTimings = audioFile.verse_timings;
+          if (audioFile.audio_url) {
+            audioUrl = audioFile.audio_url;
           }
+          apiDuration = audioFile.duration ? audioFile.duration / 1000 : 0;
         }
       } catch {
         // ignore

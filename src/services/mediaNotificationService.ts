@@ -16,8 +16,20 @@ const MediaNotification = registerPlugin<MediaNotificationPluginType>('MediaNoti
 
 export class MediaNotificationService {
   private static isNativeActive = false;
+  private static enabled = true;
   private static actionCallback: ((action: 'play' | 'pause' | 'next' | 'prev') => void) | null = null;
   private static isListenerSetup = false;
+
+  public static setEnabled(enabled: boolean) {
+    this.enabled = enabled;
+    if (!enabled) {
+      this.stop();
+    }
+  }
+
+  public static isEnabled(): boolean {
+    return this.enabled;
+  }
 
   public static init(onAction: (action: 'play' | 'pause' | 'next' | 'prev') => void) {
     this.actionCallback = onAction;
@@ -60,7 +72,7 @@ export class MediaNotificationService {
   }
 
   public static update(song: Song | null, isPlaying: boolean) {
-    if (!song) {
+    if (!this.enabled || !song) {
       this.stop();
       return;
     }

@@ -1,0 +1,261 @@
+[
+  {
+    "identifier": "ar.abdulbasitmurattal",
+    "name": "عبد الباسط عبد الصمد المرتل",
+    "englishName": "Abdul Basit",
+    "format": "audio",
+    "type": "translation"
+  },
+  {
+    "identifier": "ar.abdullahbasfar",
+    "name": "عبد الله بصفر",
+    "englishName": "Abdullah Basfar",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.abdurrahmaansudais",
+    "name": "عبدالرحمن السديس",
+    "englishName": "Abdurrahmaan As-Sudais",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.abdulsamad",
+    "name": "عبدالباسط عبدالصمد",
+    "englishName": "Abdul Samad",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.shaatree",
+    "name": "أبو بكر الشاطري",
+    "englishName": "Abu Bakr Ash-Shaatree",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.ahmedajamy",
+    "name": "أحمد بن علي العجمي",
+    "englishName": "Ahmed ibn Ali al-Ajamy",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.alafasy",
+    "name": "مشاري العفاسي",
+    "englishName": "Alafasy",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.hanirifai",
+    "name": "هاني الرفاعي",
+    "englishName": "Hani Rifai",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.husary",
+    "name": "محمود خليل الحصري",
+    "englishName": "Husary",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.husarymujawwad",
+    "name": "محمود خليل الحصري (المجود)",
+    "englishName": "Husary (Mujawwad)",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.hudhaify",
+    "name": "علي بن عبدالرحمن الحذيفي",
+    "englishName": "Hudhaify",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.ibrahimakhbar",
+    "name": "إبراهيم الأخضر",
+    "englishName": "Ibrahim Akhdar",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.mahermuaiqly",
+    "name": "ماهر المعيقلي",
+    "englishName": "Maher Al Muaiqly",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.minshawi",
+    "name": "محمد صديق المنشاوي",
+    "englishName": "Minshawi",
+    "format": "audio",
+    "type": "translation"
+  },
+  {
+    "identifier": "ar.minshawimujawwad",
+    "name": "محمد صديق المنشاوي (المجود)",
+    "englishName": "Minshawy (Mujawwad)",
+    "format": "audio",
+    "type": "translation"
+  },
+  {
+    "identifier": "ar.muhammadayyoub",
+    "name": "محمد أيوب",
+    "englishName": "Muhammad Ayyoub",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.muhammadjibreel",
+    "name": "محمد جبريل",
+    "englishName": "Muhammad Jibreel",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.saoodshuraym",
+    "name": "سعود الشريم",
+    "englishName": "Saood bin Ibraaheem Ash-Shuraym",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "en.walk",
+    "name": "Ibrahim Walk",
+    "englishName": "Ibrahim Walk",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "fa.hedayatfarfooladvand",
+    "name": "Fooladvand - Hedayatfar",
+    "englishName": "Fooladvand - Hedayatfar",
+    "format": "audio",
+    "type": "translation"
+  },
+  {
+    "identifier": "ar.parhizgar",
+    "name": "شهریار پرهیزگار",
+    "englishName": "Parhizgar",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ur.khan",
+    "name": "Shamshad Ali Khan",
+    "englishName": "Shamshad Ali Khan",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "zh.chinese",
+    "name": "中文",
+    "englishName": "Chinese",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "fr.leclerc",
+    "name": "Youssouf Leclerc",
+    "englishName": "Youssouf Leclerc",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.aymanswoaid",
+    "name": "أيمن سويد",
+    "englishName": "Ayman Sowaid",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ru.kuliev-audio",
+    "name": "Elmir Kuliev by 1MuslimApp",
+    "englishName": "Elmir Kuliev by 1MuslimApp",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ru.kuliev-audio-2",
+    "name": "Elmir Kuliev 2 by 1MuslimApp",
+    "englishName": "Elmir Kuliev 2 by 1MuslimApp",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "kk.khalifahaltai-audio",
+    "name": "Қазақ - Халифа Алтайдың",
+    "englishName": "Kazakh Translation Audio by Khalifah Altai",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.alafasy-2",
+    "name": "مشاري العفاسي",
+    "englishName": "Alafasy",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.husary-2",
+    "name": "محمود خليل الحصري",
+    "englishName": "Husary",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.mahermuaiqly-2",
+    "name": "ماهر المعيقلي",
+    "englishName": "Maher Al Muaiqly",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.hudhaify-2",
+    "name": "علي بن عبدالرحمن الحذيفي",
+    "englishName": "Hudhaify",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.husarymujawwad-2",
+    "name": "محمود خليل الحصري (المجود)",
+    "englishName": "Husary (Mujawwad)",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.minshawi-2",
+    "name": "محمد صديق المنشاوي",
+    "englishName": "Minshawi",
+    "format": "audio",
+    "type": "translation"
+  },
+  {
+    "identifier": "ar.muhammadayyoub-2",
+    "name": "محمد أيوب",
+    "englishName": "Muhammad Ayyoub",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "ar.muhammadjibreel-2",
+    "name": "محمد جبريل",
+    "englishName": "Muhammad Jibreel",
+    "format": "audio",
+    "type": "versebyverse"
+  },
+  {
+    "identifier": "tr.vakfi-audio",
+    "name": "Diyanet Vakfı",
+    "englishName": "Diyanet Vakfı",
+    "format": "audio",
+    "type": "translation"
+  }
+]

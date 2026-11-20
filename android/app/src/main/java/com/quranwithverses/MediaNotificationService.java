@@ -8,6 +8,7 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.graphics.BitmapFactory;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.IBinder;
@@ -57,7 +58,10 @@ public class MediaNotificationService extends Service {
         try {
             WifiManager wifiManager = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
             if (wifiManager != null) {
-                wifiLock = wifiManager.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "QuranWithVerses::MediaWifiLock");
+                int wifiLockMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                    ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                    : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+                wifiLock = wifiManager.createWifiLock(wifiLockMode, "QuranWithVerses::MediaWifiLock");
                 wifiLock.setReferenceCounted(false);
             }
         } catch (Exception e) {
@@ -142,11 +146,7 @@ public class MediaNotificationService extends Service {
             return START_STICKY;
         } else if (ACTION_STOP.equals(action)) {
             releaseLocks();
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                stopForeground(STOP_FOREGROUND_REMOVE);
-            } else {
-                stopForeground(true);
-            }
+            stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -229,7 +229,8 @@ public class MediaNotificationService extends Service {
         String playPauseTitle = isPlaying ? "Pause" : "Play";
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_quran)
+            .setLargeIcon(BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher))
             .setContentTitle(currentTitle != null ? currentTitle : "Quran Recitation")
             .setContentText(currentArtist != null ? currentArtist : "Continuous Stream")
             .setContentIntent(pendingContentIntent)

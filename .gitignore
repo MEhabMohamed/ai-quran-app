@@ -24,3 +24,11 @@ dist-ssr
 *.sw?
 *.keystore
 *.jks
+
+# Local scratch tests
+tests/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
