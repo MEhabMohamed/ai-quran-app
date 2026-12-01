@@ -74,27 +74,21 @@ export async function fetchQuranWithAyatTrack(
   let translationAyahs: any[] = [];
 
   try {
-    const [ar, en] = await Promise.all([
+    const qdcId = validReciter.qdcId || getQdcReciterId(validReciter);
+    const [ar, en, audioFile] = await Promise.all([
       quranApiService.getSurahArabic(surahNum).catch(() => []),
       quranApiService.getSurahEnglish(surahNum).catch(() => []),
+      qdcId ? quranApiService.getReciterAudioSegments(qdcId, surahNum).catch(() => null) : Promise.resolve(null),
     ]);
     arabicAyahs = ar;
     translationAyahs = en;
 
-    const qdcId = reciter.qdcId || getQdcReciterId(reciter);
-    if (qdcId) {
-      try {
-        const audioFile = await quranApiService.getReciterAudioSegments(qdcId, surahNum);
-        if (audioFile && audioFile.verse_timings && audioFile.verse_timings.length > 0) {
-          verseTimings = audioFile.verse_timings;
-          if (audioFile.audio_url) {
-            audioUrl = audioFile.audio_url;
-          }
-          apiDuration = audioFile.duration ? audioFile.duration / 1000 : 0;
-        }
-      } catch {
-        // ignore
+    if (audioFile && audioFile.verse_timings && audioFile.verse_timings.length > 0) {
+      verseTimings = audioFile.verse_timings;
+      if (audioFile.audio_url) {
+        audioUrl = audioFile.audio_url;
       }
+      apiDuration = audioFile.duration ? audioFile.duration / 1000 : 0;
     }
   } catch (err) {
     console.warn("Failed to fetch Quran metadata:", err);

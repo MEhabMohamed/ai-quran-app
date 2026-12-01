@@ -18,6 +18,7 @@ export interface Translations {
   tabQuran: string;
   tabRecitation: string;
   tabPages: string;
+  tabTafseer: string;
   tabStream: string;
 
   // Playlist
@@ -134,6 +135,7 @@ const translations: Record<Language, Translations> = {
     tabQuran: "Quran with ayat",
     tabRecitation: "Recitation only",
     tabPages: "Quran pages",
+    tabTafseer: "Tafseer",
     tabStream: "Continuous stream",
 
     playlistTitle: "Your Playlist",
@@ -241,6 +243,7 @@ const translations: Record<Language, Translations> = {
     tabQuran: "القرآن مع الآيات",
     tabRecitation: "تلاوة فقط",
     tabPages: "صفحات المصحف",
+    tabTafseer: "التفسير",
     tabStream: "بث متواصل",
 
     playlistTitle: "قائمة التشغيل",

@@ -27,6 +27,7 @@ import {
   getPageAyahRects,
   type AyahRect
 } from '../services/mushafPageService';
+import { useLanguage } from '../services/i18n';
 
 interface QuranPageViewerProps {
   onPlaySurah?: (surahNumber: number) => void;
@@ -37,6 +38,8 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
   onPlaySurah,
   onOpenTafseer
 }) => {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
   const [currentPage, setCurrentPage] = useState<number>(() => {
     const saved = localStorage.getItem('quran_last_page');
     const parsed = saved ? parseInt(saved, 10) : 1;
@@ -114,13 +117,13 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
     };
   }, [currentPage]);
 
-  // Fetch inline Tafseer whenever an ayah is clicked or author changes
+  // Fetch inline Tafseer whenever an ayah is clicked, author changes, or language changes
   useEffect(() => {
     if (!selectedAyah) return;
     let cancelled = false;
     setTafseerLoading(true);
 
-    fetchTafseer(selectedAyah.surah, selectedAyah.ayah, selectedAuthorId)
+    fetchTafseer(selectedAyah.surah, selectedAyah.ayah, selectedAuthorId, language)
       .then((data) => {
         if (!cancelled) {
           setInlineTafseer(data);
@@ -135,7 +138,7 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [selectedAyah, selectedAuthorId]);
+  }, [selectedAyah, selectedAuthorId, language]);
 
   // Determine Surahs present on the current page from rects (or metadata fallback)
   const pageSurahs = useMemo(() => {
@@ -177,14 +180,31 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
     setIsAsbabOpen(true);
     setAsbabLoading(true);
     try {
-      const text = await fetchAsbabNuzul(surahNum, ayahNum);
+      const text = await fetchAsbabNuzul(surahNum, ayahNum, language);
       setAsbabText(text);
     } catch {
-      setAsbabText('يتعذر تحميل سبب النزول لهذا النص.');
+      setAsbabText(isEn ? 'Unable to load Revelation reasons right now.' : 'يتعذر تحميل سبب النزول لهذا النص.');
     } finally {
       setAsbabLoading(false);
     }
   };
+
+  // Re-fetch Revelation reasons in the active language if user toggles language while open
+  useEffect(() => {
+    if (!isAsbabOpen || !asbabTarget) return;
+    let cancelled = false;
+    setAsbabLoading(true);
+    fetchAsbabNuzul(asbabTarget.surah, asbabTarget.ayah, language)
+      .then((text) => {
+        if (!cancelled) setAsbabText(text);
+      })
+      .finally(() => {
+        if (!cancelled) setAsbabLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [language, isAsbabOpen, asbabTarget]);
 
   const handleAyahClick = (surah: number, ayah: number) => {
     setSelectedAyah({ surah, ayah });
@@ -243,14 +263,12 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
                     : { surah: pageSurahs[0]?.id || 1, ayah: 1 });
                 handleOpenAsbabNuzul(target.surah, target.ayah);
               }}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-lg border transition-all flex items-center gap-1 shadow-sm cursor-pointer ${
-                isAsbabOpen
-                  ? 'bg-amber-500 text-emerald-950 border-amber-400'
-                  : 'border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/30'
+              className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all flex items-center gap-1 shadow-sm cursor-pointer tafseer-action-btn ${
+                isAsbabOpen ? 'is-active' : ''
               }`}
             >
               <Info className="w-3.5 h-3.5" />
-              <span>أسباب النزول</span>
+              <span>{isEn ? 'Revelation reasons' : 'أسباب النزول'}</span>
             </button>
 
             <button
@@ -344,9 +362,11 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
             <div className="flex items-center gap-2 tafseer-title font-bold text-xs sm:text-sm">
               <Info className="w-4 h-4 shrink-0" />
               <span>
-                أسباب النزول
+                {isEn ? 'Revelation reasons' : 'أسباب النزول'}
                 {asbabTarget
-                  ? ` — سورة ${QURAN_SURAHS.find((s) => s.id === asbabTarget.surah)?.nameArabic || asbabTarget.surah} (${asbabTarget.surah}:${asbabTarget.ayah})`
+                  ? isEn
+                    ? ` — Surah ${QURAN_SURAHS.find((s) => s.id === asbabTarget.surah)?.name || asbabTarget.surah} (${asbabTarget.surah}:${asbabTarget.ayah})`
+                    : ` — سورة ${QURAN_SURAHS.find((s) => s.id === asbabTarget.surah)?.nameArabic || asbabTarget.surah} (${asbabTarget.surah}:${asbabTarget.ayah})`
                   : ''}
               </span>
             </div>
@@ -354,17 +374,20 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
               type="button"
               onClick={() => setIsAsbabOpen(false)}
               className="p-1 rounded-lg tafseer-action-btn cursor-pointer"
-              title="إغلاق"
+              title={isEn ? 'Close' : 'إغلاق'}
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="max-h-48 overflow-y-auto pr-1 text-right font-serif text-xs sm:text-sm leading-relaxed tafseer-text-primary">
+          <div
+            className={`max-h-48 overflow-y-auto pr-1 font-serif text-xs sm:text-sm leading-relaxed tafseer-text-primary ${isEn ? 'text-left' : 'text-right'}`}
+            dir={isEn ? 'ltr' : 'rtl'}
+          >
             {asbabLoading ? (
               <div className="flex items-center justify-center gap-2 py-4 tafseer-title">
                 <RotateCw className="w-4 h-4 animate-spin" />
-                <span>جاري تحميل أسباب النزول...</span>
+                <span>{isEn ? 'Loading Revelation reasons...' : 'جاري تحميل أسباب النزول...'}</span>
               </div>
             ) : (
               <p className="whitespace-pre-line">{asbabText}</p>
@@ -510,7 +533,9 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 tafseer-title" />
               <span className="font-bold tafseer-title text-sm">
-                سورة {selectedSurahMeta?.nameArabic || selectedAyah.surah} — الآية {selectedAyah.ayah}
+                {isEn
+                  ? `Surah ${selectedSurahMeta?.name || selectedAyah.surah} — Ayah ${selectedAyah.ayah}`
+                  : `سورة ${selectedSurahMeta?.nameArabic || selectedAyah.surah} — الآية ${selectedAyah.ayah}`}
               </span>
             </div>
 
@@ -521,7 +546,7 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
                 className="flex items-center gap-1 px-2.5 py-1 rounded-lg tafseer-action-btn text-[11px] font-bold cursor-pointer"
               >
                 <Info className="w-3.5 h-3.5 tafseer-title" />
-                <span>أسباب النزول</span>
+                <span>{isEn ? 'Revelation reasons' : 'أسباب النزول'}</span>
               </button>
 
               {onOpenTafseer && (
@@ -531,7 +556,7 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
                   className="flex items-center gap-1 px-2.5 py-1 rounded-lg tafseer-action-btn is-active text-[11px] font-bold cursor-pointer"
                 >
                   <BookOpen className="w-3.5 h-3.5" />
-                  <span>صفحة التفسير الكاملة</span>
+                  <span>{isEn ? 'Full Tafseer Page' : 'صفحة التفسير الكاملة'}</span>
                 </button>
               )}
 
@@ -542,7 +567,7 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
                   className="flex items-center gap-1 px-2.5 py-1 rounded-lg tafseer-action-btn text-[11px] font-bold cursor-pointer"
                 >
                   <Play className="w-3.5 h-3.5 tafseer-title" />
-                  <span>تلاوة السورة</span>
+                  <span>{isEn ? 'Recite Surah' : 'تلاوة السورة'}</span>
                 </button>
               )}
 
@@ -550,7 +575,7 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
                 type="button"
                 onClick={() => setSelectedAyah(null)}
                 className="p-1 rounded-lg tafseer-action-btn cursor-pointer"
-                title="إغلاق"
+                title={isEn ? 'Close' : 'إغلاق'}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -568,26 +593,31 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
                   selectedAuthorId === author.id ? 'is-selected' : ''
                 }`}
               >
-                {author.nameArabic}
+                {isEn ? author.nameEnglish : author.nameArabic}
               </button>
             ))}
           </div>
 
           {/* Ayah Text + Tafseer Content */}
-          <div className="p-3.5 rounded-xl tafseer-body-box max-h-64 overflow-y-auto flex flex-col gap-2.5 text-right">
+          <div className={`p-3.5 rounded-xl tafseer-body-box max-h-64 overflow-y-auto flex flex-col gap-2.5 ${isEn ? 'text-left' : 'text-right'}`}>
             {tafseerLoading ? (
               <div className="flex items-center justify-center gap-2 py-6 tafseer-title text-xs">
                 <RotateCw className="w-4 h-4 animate-spin" />
-                <span>جاري تحميل التفسير...</span>
+                <span>{isEn ? 'Loading Tafseer...' : 'جاري تحميل التفسير...'}</span>
               </div>
             ) : (
               <>
                 {inlineTafseer?.arabicText && (
-                  <p className="font-quran-arabic text-lg tafseer-title leading-loose border-b border-[var(--border-color)] pb-2">
+                  <p className="font-quran-arabic text-lg tafseer-title leading-loose border-b border-[var(--border-color)] pb-2 text-right" dir="rtl">
                     {inlineTafseer.arabicText}
                   </p>
                 )}
-                <p className="font-serif text-sm leading-loose tafseer-text-primary whitespace-pre-line">
+                {isEn && inlineTafseer?.englishText && (
+                  <p className="text-xs tafseer-text-muted italic border-b border-[var(--border-color)] pb-2" dir="ltr">
+                    “{inlineTafseer.englishText}”
+                  </p>
+                )}
+                <p className="font-serif text-sm leading-loose tafseer-text-primary whitespace-pre-line" dir={isEn ? 'ltr' : 'rtl'}>
                   {inlineTafseer?.tafseerText}
                 </p>
               </>

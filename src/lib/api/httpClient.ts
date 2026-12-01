@@ -24,6 +24,8 @@ async function fetchJsonWithTimeout<T>(targetUrl: string, timeoutMs: number): Pr
   }
 }
 
+let proxyUnavailableUntil = 0;
+
 export async function httpGetJson<T>(
   url: string,
   options: { timeoutMs?: number; retries?: number; cacheTtlMs?: number } = {}
@@ -33,18 +35,24 @@ export async function httpGetJson<T>(
   const useProxy =
     typeof window !== 'undefined' &&
     window.location?.protocol?.startsWith('http') &&
-    cacheTtlMs > 0;
+    cacheTtlMs > 0 &&
+    Date.now() >= proxyUnavailableUntil;
   const proxyUrl = `/api/cache/fetch?url=${encodeURIComponent(url)}&ttl=${ttlSec}`;
+  const proxyTimeoutMs = Math.min(timeoutMs, 2_500);
 
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt += 1) {
     try {
-      if (useProxy) {
+      if (useProxy && Date.now() >= proxyUnavailableUntil) {
         try {
-          return await fetchJsonWithTimeout<T>(proxyUrl, timeoutMs);
+          return await fetchJsonWithTimeout<T>(proxyUrl, proxyTimeoutMs);
         } catch (proxyErr) {
           if (proxyErr instanceof ApiError && proxyErr.status === 429) {
             throw proxyErr;
+          }
+          // If proxy server is down/unreachable/5xx, temporarily bypass it so subsequent requests are instant
+          if (!(proxyErr instanceof ApiError) || proxyErr.status >= 500 || proxyErr.status === 404) {
+            proxyUnavailableUntil = Date.now() + 60_000;
           }
           // Fall back to direct upstream fetch if proxy rejects or is unavailable
         }

@@ -273,45 +273,36 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
             throw new Error("internet connection failed, please try again");
           }
 
-          // 1. Fetch Arabic text & English translation from alquran.cloud in parallel
-          const [resArabic, resTrans] = await Promise.all([
+          // Fetch Arabic text, English translation, and QDC verse timings in parallel (no waterfall)
+          const qdcId = selectedReciter.qdcId || getQdcReciterId(selectedReciter);
+          const [resArabic, resTrans, resAudio] = await Promise.all([
             fetch(`https://api.alquran.cloud/v1/surah/${surahNum}/quran-uthmani`).catch(() => null),
-            fetch(`https://api.alquran.cloud/v1/surah/${surahNum}/en.sahih`).catch(() => null)
+            fetch(`https://api.alquran.cloud/v1/surah/${surahNum}/en.sahih`).catch(() => null),
+            qdcId
+              ? fetch(`https://api.qurancdn.com/api/qdc/audio/reciters/${qdcId}/audio_files?chapter=${surahNum}&segments=true`).catch(() => null)
+              : Promise.resolve(null)
           ]);
 
-          if (resArabic && resArabic.ok) {
-            const jsonArabic = await resArabic.json();
-            if (jsonArabic && jsonArabic.code === 200 && jsonArabic.data && jsonArabic.data.ayahs) {
-              arabicAyahs = jsonArabic.data.ayahs;
-            }
-          }
-          if (resTrans && resTrans.ok) {
-            const jsonTrans = await resTrans.json();
-            if (jsonTrans && jsonTrans.code === 200 && jsonTrans.data && jsonTrans.data.ayahs) {
-              translationAyahs = jsonTrans.data.ayahs;
-            }
-          }
+          const [jsonArabic, jsonTrans, jsonAudio] = await Promise.all([
+            resArabic && resArabic.ok ? resArabic.json().catch(() => null) : Promise.resolve(null),
+            resTrans && resTrans.ok ? resTrans.json().catch(() => null) : Promise.resolve(null),
+            resAudio && resAudio.ok ? resAudio.json().catch(() => null) : Promise.resolve(null)
+          ]);
 
-          // 2. Fetch Audio URL & exact timings from api.qurancdn.com
-          const qdcId = selectedReciter.qdcId || getQdcReciterId(selectedReciter);
-          if (qdcId) {
-            try {
-              const resAudio = await fetch(`https://api.qurancdn.com/api/qdc/audio/reciters/${qdcId}/audio_files?chapter=${surahNum}&segments=true`);
-              if (resAudio.ok) {
-                const json = await resAudio.json();
-                const audioFile = json.audio_files?.[0];
-                if (audioFile && audioFile.verse_timings && audioFile.verse_timings.length > 0) {
-                  verseTimings = audioFile.verse_timings;
-                  // Use matching audio file URL to ensure 100% microsecond sync between audio and verse segments
-                  if (audioFile.audio_url) {
-                    audioUrl = audioFile.audio_url;
-                  }
-                  apiDuration = audioFile.duration ? (audioFile.duration / 1000) : 0;
-                }
-              }
-            } catch {
-              // ignore
+          if (jsonArabic && jsonArabic.code === 200 && jsonArabic.data && jsonArabic.data.ayahs) {
+            arabicAyahs = jsonArabic.data.ayahs;
+          }
+          if (jsonTrans && jsonTrans.code === 200 && jsonTrans.data && jsonTrans.data.ayahs) {
+            translationAyahs = jsonTrans.data.ayahs;
+          }
+          const audioFile = jsonAudio?.audio_files?.[0];
+          if (audioFile && audioFile.verse_timings && audioFile.verse_timings.length > 0) {
+            verseTimings = audioFile.verse_timings;
+            // Use matching audio file URL to ensure 100% microsecond sync between audio and verse segments
+            if (audioFile.audio_url) {
+              audioUrl = audioFile.audio_url;
             }
+            apiDuration = audioFile.duration ? (audioFile.duration / 1000) : 0;
           }
 
         } catch (err: any) {
@@ -321,24 +312,15 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
           }
         }
 
-        // Determine duration
+        // Determine duration immediately (AudioEngine updates exact duration on loadedmetadata)
+        const surahMeta = QURAN_SURAHS.find(s => s.id === surahNum) || QURAN_SURAHS[0];
         let duration = apiDuration;
         if (!duration && verseTimings.length > 0) {
           const lastTiming = verseTimings[verseTimings.length - 1];
           duration = (lastTiming.timestamp_to || lastTiming.timestamp_from || 0) / 1000;
         }
-
         if (!duration) {
-          // Calculate duration dynamically via a temporary Audio node
-          const tempAudio = new Audio(audioUrl);
-          tempAudio.preload = "metadata";
-          tempAudio.load();
-          await new Promise<void>((resolve) => {
-            tempAudio.onloadedmetadata = () => resolve();
-            tempAudio.onerror = () => resolve();
-            setTimeout(resolve, 3000); // 3s max wait for metadata
-          });
-          duration = tempAudio.duration || 120;
+          duration = Math.max(15, Math.round(surahMeta.verses * 4.5));
         }
 
         let lyricsLines: LyricsLine[] = [];
@@ -439,32 +421,14 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
           : 'https://server8.mp3quran.net/afs/';
         const audioUrl = `${server}${paddedSurah}.mp3`;
 
+        const surahMeta = QURAN_SURAHS.find(s => s.id === surahNum) || QURAN_SURAHS[0];
+        // Start playback immediately; AudioEngine resolves the exact duration on loadedmetadata
+        const duration = Math.max(15, Math.round(surahMeta.verses * 4.5));
+
         setLogs(prev => [
           ...prev,
           `[OK] Stream URL resolved: ${audioUrl}`,
-          `[PROCESS] Extracting track duration...`
-        ]);
-
-        // Calculate duration dynamically via a temporary Audio node
-        const tempAudio = new Audio(audioUrl);
-        tempAudio.preload = "metadata";
-        tempAudio.load();
-        await new Promise<void>((resolve) => {
-          tempAudio.onloadedmetadata = () => resolve();
-          tempAudio.onerror = () => resolve();
-          setTimeout(resolve, 4000); // 4s max wait for metadata
-        });
-
-        const surahMeta = QURAN_SURAHS.find(s => s.id === surahNum) || QURAN_SURAHS[0];
-        const estimatedDuration = Math.max(15, Math.round(surahMeta.verses * 4.5));
-        const duration = (tempAudio.duration && tempAudio.duration > 0 && tempAudio.duration !== Infinity)
-          ? tempAudio.duration 
-          : estimatedDuration;
-
-        setLogs(prev => [
-          ...prev,
-          `[OK] Duration locked: ${Math.round(duration)}s.`,
-          `[PROCESS] Compiling recitation container...`
+          `[PROCESS] Starting instant recitation playback...`
         ]);
 
         const newSurah: Surah = {
@@ -561,7 +525,7 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
           id="source-btn-tafseer"
         >
           <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-          <span>التفسير</span>
+          <span>{t.tabTafseer}</span>
         </button>
         <button
           type="button"
