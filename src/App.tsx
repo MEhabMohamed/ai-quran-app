@@ -171,12 +171,12 @@ function AppContent() {
     }
   }, []);
 
-  // Stop recitation when switching to Quran pages tab
+  // Pause (do not stop) recitation when switching to Quran pages tab so playback can resume seamlessly
   useEffect(() => {
-    if (activeSource === 'pages') {
-      audioEngine.current.stop();
+    if (activeSource === 'pages' && isPlayingRef.current) {
+      audioEngine.current.pause();
       setIsPlaying(false);
-      MediaNotificationService.stop();
+      isPlayingRef.current = false;
     }
   }, [activeSource]);
 

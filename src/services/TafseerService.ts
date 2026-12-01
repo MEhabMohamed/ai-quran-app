@@ -158,7 +158,12 @@ async function fetchAyahArabicText(surahNumber: number, ayahNumber: number): Pro
   return '';
 }
 
-async function fetchFromSpa5k(slug: string, surahNumber: number, ayahNumber: number): Promise<string> {
+async function fetchFromSpa5k(
+  slug: string,
+  surahNumber: number,
+  ayahNumber: number,
+  language: 'ar' | 'en' = 'ar'
+): Promise<string> {
   const surahCacheKey = `${slug}:${surahNumber}`;
   let ayahsList = cacheSurahTafseer[surahCacheKey];
 
@@ -191,7 +196,9 @@ async function fetchFromSpa5k(slug: string, surahNumber: number, ayahNumber: num
     for (let prev = ayahNumber - 1; prev >= Math.max(1, ayahNumber - 8); prev--) {
       const prevEntry = ayahsList.find(a => a.ayah === prev);
       if (prevEntry && prevEntry.text) {
-        return `ملاحظة: يجمع المفسر تفسير هذه الآية ضمن سياق الآية (${prev}):\n\n${prevEntry.text}`;
+        return language === 'en'
+          ? `Note: The scholar groups this verse's commentary with Ayah (${prev}):\n\n${prevEntry.text}`
+          : `ملاحظة: يجمع المفسر تفسير هذه الآية ضمن سياق الآية (${prev}):\n\n${prevEntry.text}`;
       }
     }
   }
@@ -260,7 +267,7 @@ export async function fetchTafseer(
   if (language === 'en') {
     // 1. Primary English tafseer from spa5k CDN
     if (author.enSpa5kSlug) {
-      tafseerText = await fetchFromSpa5k(author.enSpa5kSlug, surahNumber, ayahNumber);
+      tafseerText = await fetchFromSpa5k(author.enSpa5kSlug, surahNumber, ayahNumber, 'en');
     }
 
     // 2. Secondary English tafseer from Quran.com v4
@@ -270,10 +277,10 @@ export async function fetchTafseer(
 
     // 3. Fallback English tafseer (Ibn Kathir -> Al-Jalalayn)
     if (!tafseerText) {
-      tafseerText = await fetchFromSpa5k('en-tafisr-ibn-kathir', surahNumber, ayahNumber);
+      tafseerText = await fetchFromSpa5k('en-tafisr-ibn-kathir', surahNumber, ayahNumber, 'en');
     }
     if (!tafseerText) {
-      tafseerText = await fetchFromSpa5k('en-al-jalalayn', surahNumber, ayahNumber);
+      tafseerText = await fetchFromSpa5k('en-al-jalalayn', surahNumber, ayahNumber, 'en');
     }
   } else {
     // 1. Primary: spa5k/tafsir_api on jsDelivr CDN (full classical Arabic tafseers, zero rate limits)

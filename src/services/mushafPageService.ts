@@ -1,3 +1,6 @@
+import { httpGetJson } from '../lib/api/httpClient';
+import { apiConfig } from '../lib/config/env';
+
 export const MUSHAF_IMAGE_WIDTH = 1024;
 export const MUSHAF_IMAGE_HEIGHT = 1656;
 
@@ -10,9 +13,36 @@ export interface AyahRect {
   height: number;
 }
 
+export interface EnglishPageAyah {
+  surah: number;
+  surahName: string;
+  surahNameArabic: string;
+  ayah: number;
+  text: string;
+  juz?: number;
+}
+
+interface AlQuranPageResponse {
+  code: number;
+  data?: {
+    number: number;
+    ayahs?: Array<{
+      numberInSurah: number;
+      text: string;
+      juz?: number;
+      surah: {
+        number: number;
+        name: string;
+        englishName: string;
+      };
+    }>;
+  };
+}
+
 type RawRect = [number, number, number, number, number, number]; // [surah, ayah, x1, y1, x2, y2]
 
 const chunkCache: Record<number, Record<string, RawRect[]>> = {};
+const englishPageCache: Record<number, EnglishPageAyah[]> = {};
 
 /**
  * Returns ordered high-resolution 1024x1656 Madani Mushaf page image URLs with automatic CDN fallbacks.
@@ -56,4 +86,33 @@ export async function getPageAyahRects(page: number): Promise<AyahRect[]> {
     width: Math.max(8, x2 - x1),
     height: Math.max(8, y2 - y1)
   }));
+}
+
+/**
+ * Fetches the corresponding English translation (Sahih International) for a Madani Mushaf page (1-604).
+ */
+export async function getEnglishQuranPage(page: number): Promise<EnglishPageAyah[]> {
+  const safePage = Math.max(1, Math.min(604, Math.floor(page)));
+  if (englishPageCache[safePage]) {
+    return englishPageCache[safePage];
+  }
+
+  const json = await httpGetJson<AlQuranPageResponse>(
+    `${apiConfig.alQuranCloudBaseUrl}/page/${safePage}/en.sahih`
+  );
+
+  if (json.code === 200 && Array.isArray(json.data?.ayahs) && json.data.ayahs.length > 0) {
+    const ayahs: EnglishPageAyah[] = json.data.ayahs.map((a) => ({
+      surah: a.surah.number,
+      surahName: a.surah.englishName,
+      surahNameArabic: a.surah.name,
+      ayah: a.numberInSurah,
+      text: a.text,
+      juz: a.juz,
+    }));
+    englishPageCache[safePage] = ayahs;
+    return ayahs;
+  }
+
+  return [];
 }
