@@ -1091,3 +1091,151 @@ html[dir="rtl"] .text-right {
   }
 }
 
+/* ==========================================================================
+   SECTION 8: MUSHAF PAGES & TAFSEER THEME-SAFE CONTRAST
+   ========================================================================== */
+
+/* Quran Mushaf Page Container: always light paper; pure white in dark themes so black calligraphy is 100% visible */
+#quran-mushaf-display-container {
+  background-color: #fbf8ee;
+  color: #1f1205;
+  border: 3px solid var(--border-color);
+}
+
+body.theme-mushaf #quran-mushaf-display-container,
+body.theme-kiswa #quran-mushaf-display-container,
+body.theme-fajr #quran-mushaf-display-container {
+  background-color: #ffffff;
+  color: #111827;
+  border-color: rgba(212, 175, 55, 0.45);
+}
+
+#quran-mushaf-display-container img {
+  background-color: #fbf8ee;
+}
+
+body.theme-mushaf #quran-mushaf-display-container img,
+body.theme-kiswa #quran-mushaf-display-container img,
+body.theme-fajr #quran-mushaf-display-container img {
+  background-color: #ffffff;
+}
+
+.mushaf-hint-bar {
+  color: #3b240d;
+  border-bottom: 1px solid rgba(180, 120, 40, 0.22);
+}
+
+/* Tafseer & Asbab Al-Nuzul Theme-Aware Surfaces (High Contrast across Light & Dark Themes) */
+.tafseer-surface {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  backdrop-filter: var(--panel-blur);
+}
+
+.tafseer-subpanel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.tafseer-ayah-card {
+  background: var(--bg-screen);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.tafseer-body-box {
+  background: var(--bg-screen);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.tafseer-asbab-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--accent-primary);
+  color: var(--text-primary);
+}
+
+.tafseer-title {
+  color: var(--accent-primary);
+}
+
+.tafseer-text-primary {
+  color: var(--text-primary);
+}
+
+.tafseer-text-muted {
+  color: var(--text-muted);
+}
+
+.tafseer-select-wrap {
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.tafseer-select-wrap select {
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.tafseer-select-wrap option {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.tafseer-author-btn {
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.tafseer-author-btn:hover {
+  border-color: var(--accent-primary);
+}
+
+.tafseer-author-btn.is-selected {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+body.theme-mushaf .tafseer-author-btn.is-selected,
+body.theme-kiswa .tafseer-author-btn.is-selected {
+  color: #09090b;
+}
+
+.tafseer-author-btn.is-selected .tafseer-author-sub {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.tafseer-action-btn {
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.tafseer-action-btn:hover:not(:disabled) {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.tafseer-action-btn.is-active {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+body.theme-mushaf .tafseer-action-btn.is-active,
+body.theme-kiswa .tafseer-action-btn.is-active {
+  color: #09090b;
+}
+
+.tafseer-modal-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+

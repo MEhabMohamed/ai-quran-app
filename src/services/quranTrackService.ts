@@ -1,6 +1,6 @@
 import { QURAN_SURAHS } from '../data/quranMetadata';
 import { getQdcReciterId, type ReciterItem } from '../data/allReciters';
-import type { Song, LyricsLine } from '../types/music';
+import type { Surah, LyricsLine } from '../types/music';
 import { getValidReciterForSurah, getSurahFallbackUrls } from '../components/ContinuousStream';
 import { quranApiService } from '../app/quran/quranApi.service';
 
@@ -12,7 +12,7 @@ export function createRecitationTrack(
   surahNum: number,
   reciter: ReciterItem,
   language: 'en' | 'ar' = 'en'
-): Song {
+): Surah {
   const validReciter = getValidReciterForSurah(reciter, surahNum);
   const surahMeta = QURAN_SURAHS.find(s => s.id === surahNum) || QURAN_SURAHS[0];
   const paddedSurah = String(surahNum).padStart(3, '0');
@@ -55,16 +55,18 @@ export async function fetchQuranWithAyatTrack(
   surahNum: number,
   reciter: ReciterItem,
   language: 'en' | 'ar' = 'en'
-): Promise<Song> {
+): Promise<Surah> {
+  const validReciter = getValidReciterForSurah(reciter, surahNum);
   const surahMeta = QURAN_SURAHS.find(s => s.id === surahNum) || QURAN_SURAHS[0];
   const paddedSurah = String(surahNum).padStart(3, '0');
   const reciterDisplayName = language === 'ar'
-    ? (reciter.nameArabic || reciter.name)
-    : (reciter.name || reciter.nameArabic);
+    ? (validReciter.nameArabic || validReciter.name)
+    : (validReciter.name || validReciter.nameArabic);
 
-  let audioUrl = reciter.server
-    ? `${reciter.server}${paddedSurah}.mp3`
-    : `https://server8.mp3quran.net/afs/${paddedSurah}.mp3`;
+  const normalizedServer = validReciter.server
+    ? (validReciter.server.endsWith('/') ? validReciter.server : `${validReciter.server}/`)
+    : 'https://server8.mp3quran.net/afs/';
+  let audioUrl = `${normalizedServer}${paddedSurah}.mp3`;
 
   let verseTimings: any[] = [];
   let apiDuration = 0;

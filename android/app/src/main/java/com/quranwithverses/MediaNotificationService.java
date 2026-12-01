@@ -27,6 +27,7 @@ public class MediaNotificationService extends Service {
 
     public static final String ACTION_PLAY = "com.quranwithverses.ACTION_PLAY";
     public static final String ACTION_PAUSE = "com.quranwithverses.ACTION_PAUSE";
+    public static final String ACTION_STOP_TRACK = "com.quranwithverses.ACTION_STOP_TRACK";
     public static final String ACTION_NEXT = "com.quranwithverses.ACTION_NEXT";
     public static final String ACTION_PREV = "com.quranwithverses.ACTION_PREV";
 
@@ -138,6 +139,13 @@ public class MediaNotificationService extends Service {
             releaseLocks();
             updateNotification();
             return START_STICKY;
+        } else if (ACTION_STOP_TRACK.equals(action)) {
+            MediaNotificationPlugin.onActionTriggered("stop");
+            isPlaying = false;
+            releaseLocks();
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            stopSelf();
+            return START_NOT_STICKY;
         } else if (ACTION_NEXT.equals(action)) {
             MediaNotificationPlugin.onActionTriggered("next");
             return START_STICKY;
@@ -220,6 +228,11 @@ public class MediaNotificationService extends Service {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
+        PendingIntent stopPendingIntent = PendingIntent.getService(
+            this, 4, new Intent(this, MediaNotificationService.class).setAction(ACTION_STOP_TRACK),
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
         PendingIntent nextPendingIntent = PendingIntent.getService(
             this, 3, new Intent(this, MediaNotificationService.class).setAction(ACTION_NEXT),
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
@@ -240,6 +253,7 @@ public class MediaNotificationService extends Service {
             .setOnlyAlertOnce(true)
             .addAction(android.R.drawable.ic_media_previous, "Previous", prevPendingIntent)
             .addAction(playPauseIcon, playPauseTitle, playPausePendingIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopPendingIntent)
             .addAction(android.R.drawable.ic_media_next, "Next", nextPendingIntent)
             .setStyle(new MediaStyle()
                 .setShowActionsInCompactView(0, 1, 2));

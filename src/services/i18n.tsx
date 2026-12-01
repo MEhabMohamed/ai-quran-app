@@ -100,7 +100,7 @@ export interface Translations {
   readyStatus: string;
   noAudioLoaded: string;
   loadingTrack: string;
-  noSongsLoaded: string;
+  noSurahsLoaded: string;
   instrumentalBreak: string;
 
   // Media Controls
@@ -121,7 +121,7 @@ export interface Translations {
 
 const translations: Record<Language, Translations> = {
   en: {
-    appTitle: "Quran with verses",
+    appTitle: "ai-quran-app",
     appSubtitle: "Holy Quran Recitation & Streaming Console",
     languageName: "English",
     switchToLang: "العربية",
@@ -209,9 +209,9 @@ const translations: Record<Language, Translations> = {
     lyricsTimelineTitle: "Verses & Lyrics Timeline",
     readyStatus: "Ready",
     noAudioLoaded: "No Audio Loaded",
-    loadingTrack: "Loading Track...",
-    noSongsLoaded: "No Songs Loaded",
-    instrumentalBreak: "// Instrumental Break //",
+    loadingTrack: "Loading Surah...",
+    noSurahsLoaded: "No Surahs Loaded",
+    instrumentalBreak: "// Pause //",
 
     btnPlay: "Play",
     btnPause: "Pause",
@@ -228,7 +228,7 @@ const translations: Record<Language, Translations> = {
     volumeLabel: "Volume"
   },
   ar: {
-    appTitle: "مشغل الصوتيات",
+    appTitle: "ai-quran-app",
     appSubtitle: "منصة الاستماع وبث التلاوات القرآنية",
     languageName: "العربية",
     switchToLang: "English",
@@ -316,8 +316,8 @@ const translations: Record<Language, Translations> = {
     lyricsTimelineTitle: "شريط عرض الآيات والكلمات",
     readyStatus: "جاهز",
     noAudioLoaded: "لا يوجد ملف صوتي",
-    loadingTrack: "جاري تحميل التلاوة...",
-    noSongsLoaded: "لم يتم تحميل تلاوات",
+    loadingTrack: "جاري تحميل السورة...",
+    noSurahsLoaded: "لم يتم تحميل سور",
     instrumentalBreak: "// فاصل صوتي //",
 
     btnPlay: "تشغيل",

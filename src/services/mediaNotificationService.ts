@@ -1,5 +1,7 @@
 import { registerPlugin } from '@capacitor/core';
-import type { Song } from '../types/music';
+import type { Surah } from '../types/music';
+
+export type MediaNotificationAction = 'play' | 'pause' | 'stop' | 'next' | 'prev';
 
 interface MediaNotificationPluginType {
   start(options: { title: string; artist: string; isPlaying: boolean }): Promise<void>;
@@ -7,7 +9,7 @@ interface MediaNotificationPluginType {
   stop(): Promise<void>;
   addListener(
     eventName: 'onNotificationAction',
-    listenerFunc: (data: { action: 'play' | 'pause' | 'next' | 'prev' }) => void
+    listenerFunc: (data: { action: MediaNotificationAction }) => void
   ): Promise<any>;
 }
 
@@ -17,7 +19,7 @@ const MediaNotification = registerPlugin<MediaNotificationPluginType>('MediaNoti
 export class MediaNotificationService {
   private static isNativeActive = false;
   private static enabled = true;
-  private static actionCallback: ((action: 'play' | 'pause' | 'next' | 'prev') => void) | null = null;
+  private static actionCallback: ((action: MediaNotificationAction) => void) | null = null;
   private static isListenerSetup = false;
 
   public static setEnabled(enabled: boolean) {
@@ -31,7 +33,7 @@ export class MediaNotificationService {
     return this.enabled;
   }
 
-  public static init(onAction: (action: 'play' | 'pause' | 'next' | 'prev') => void) {
+  public static init(onAction: (action: MediaNotificationAction) => void) {
     this.actionCallback = onAction;
 
     // 1. Setup standard Web Media Session API for browsers & WebView
@@ -42,6 +44,9 @@ export class MediaNotificationService {
         });
         navigator.mediaSession.setActionHandler('pause', () => {
           this.actionCallback?.('pause');
+        });
+        navigator.mediaSession.setActionHandler('stop', () => {
+          this.actionCallback?.('stop');
         });
         navigator.mediaSession.setActionHandler('previoustrack', () => {
           this.actionCallback?.('prev');
@@ -71,14 +76,14 @@ export class MediaNotificationService {
     }
   }
 
-  public static update(song: Song | null, isPlaying: boolean) {
-    if (!this.enabled || !song) {
+  public static update(surah: Surah | null, isPlaying: boolean) {
+    if (!this.enabled || !surah) {
       this.stop();
       return;
     }
 
-    const title = song.title || 'Quran Recitation';
-    const artist = song.artist || 'Continuous Stream';
+    const title = surah.title || 'Quran Recitation';
+    const artist = surah.artist || 'Continuous Stream';
 
     // 1. Update Web Media Session
     if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
@@ -86,7 +91,7 @@ export class MediaNotificationService {
         navigator.mediaSession.metadata = new MediaMetadata({
           title,
           artist,
-          album: 'Quran With Verses',
+          album: 'ai-quran-app',
           artwork: [
             { src: '/app-icon.png', sizes: '512x512', type: 'image/png' }
           ]

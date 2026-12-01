@@ -4,6 +4,7 @@ import { cacheProvider } from '../../lib/cache/init.js';
 const ALLOWED_EXACT_HOSTS = new Set([
   'api.alquran.cloud',
   'api.quran.com',
+  'api.qurancdn.com',
   'mp3quran.net',
 ]);
 

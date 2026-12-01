@@ -1,28 +1,28 @@
 import React from 'react';
-import type { Song } from '../types/music';
+import type { Surah } from '../types/music';
 import { Play, X, ListMusic, Repeat, Repeat1 } from 'lucide-react';
 import { useLanguage } from '../services/i18n';
 
 export type RepeatMode = 'none' | 'one' | 'all';
 
 interface PlaylistManagerProps {
-  songs: Song[];
-  currentSong: Song | null;
+  surahs: Surah[];
+  currentSurah: Surah | null;
   isPlaying: boolean;
   repeatMode: RepeatMode;
   onSetRepeatMode: (mode: RepeatMode) => void;
-  onSelectSong: (song: Song) => void;
-  onRemoveSong: (songId: string) => void;
+  onSelectSurah: (surah: Surah) => void;
+  onRemoveSurah: (surahId: string) => void;
 }
 
 export const PlaylistManager: React.FC<PlaylistManagerProps> = ({
-  songs,
-  currentSong,
+  surahs,
+  currentSurah,
   isPlaying,
   repeatMode,
   onSetRepeatMode,
-  onSelectSong,
-  onRemoveSong
+  onSelectSurah,
+  onRemoveSurah
 }) => {
   const { t, language } = useLanguage();
 
@@ -40,7 +40,7 @@ export const PlaylistManager: React.FC<PlaylistManagerProps> = ({
           <ListMusic className="w-5 h-5 text-[var(--accent-secondary)]" />
           <h2 className="text-md font-bold uppercase tracking-wider">{t.playlistTitle}</h2>
           <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-black/30 border border-[var(--border-color)] text-theme-muted">
-            {songs.length}
+            {surahs.length}
           </span>
         </div>
 
@@ -80,23 +80,23 @@ export const PlaylistManager: React.FC<PlaylistManagerProps> = ({
         </div>
       </div>
 
-      {/* Songs List */}
+      {/* Surahs List */}
       <div
         className="flex-1 overflow-y-auto flex flex-col gap-2 pr-1"
         id="playlist-tracks-container"
       >
-        {songs.length === 0 ? (
+        {surahs.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-theme-muted text-sm border border-[var(--border-color)]/30 rounded-xl bg-black/10">
             <span className="mb-2 font-medium">{t.playlistEmpty}</span>
             <span className="text-xs">{t.playlistEmptySub}</span>
           </div>
         ) : (
-          songs.map((song) => {
-            const isActive = currentSong?.id === song.id;
+          surahs.map((surah) => {
+            const isActive = currentSurah?.id === surah.id;
             return (
               <div
-                key={song.id}
-                id={`playlist-item-${song.id}`}
+                key={surah.id}
+                id={`playlist-item-${surah.id}`}
                 className={`flex items-center justify-between p-3.5 transition-all duration-300 select-none group rounded-xl border ${isActive
                     ? 'bg-[var(--accent-primary)]/10 border-[var(--accent-secondary)]/50 shadow-[0_0_12px_rgba(var(--accent-secondary),0.12)]'
                     : 'bg-black/20 hover:bg-white/5 border-[var(--border-color)]/30 hover:border-[var(--border-color)]/60'
@@ -104,7 +104,7 @@ export const PlaylistManager: React.FC<PlaylistManagerProps> = ({
               >
                 {/* Track Details Button */}
                 <button
-                  onClick={() => onSelectSong(song)}
+                  onClick={() => onSelectSurah(surah)}
                   className="flex-1 flex items-center gap-3.5 text-left overflow-hidden mr-2 bg-transparent border-0 p-0 cursor-pointer"
                 >
                   {/* Indicator Icon / Equalizer */}
@@ -135,10 +135,10 @@ export const PlaylistManager: React.FC<PlaylistManagerProps> = ({
                   {/* Title and artist */}
                   <div className="flex-1 overflow-hidden">
                     <p className="text-sm font-semibold truncate text-theme-primary">
-                      {song.title}
+                      {surah.title}
                     </p>
                     <p className="text-[11px] text-theme-muted truncate">
-                      {song.artist}
+                      {surah.artist}
                     </p>
                   </div>
 
@@ -147,12 +147,12 @@ export const PlaylistManager: React.FC<PlaylistManagerProps> = ({
                 {/* Duration and remove actions */}
                 <div className="flex items-center gap-3">
                   <span className="text-xs font-mono transition-all text-theme-muted">
-                    {formatTime(song.duration)}
+                    {formatTime(surah.duration)}
                   </span>
 
                   <button
-                    onClick={() => onRemoveSong(song.id)}
-                    id={`btn-remove-song-${song.id}`}
+                    onClick={() => onRemoveSurah(surah.id)}
+                    id={`btn-remove-surah-${surah.id}`}
                     title={t.removeTrack}
                     className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded border transition-all duration-300 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 cursor-pointer"
                   >

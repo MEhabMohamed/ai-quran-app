@@ -1,8 +1,15 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import type { Song } from '../types/music';
+import type { Surah } from '../types/music';
 import { QURAN_SURAHS } from '../data/quranMetadata';
 import { ALL_RECITERS, type ReciterItem } from '../data/allReciters';
 import { ReciterCombobox } from './ReciterCombobox';
+import { ReciterStyleSelector } from './ReciterStyleSelector';
+import {
+  getImmediateReciterStyles,
+  getReciterStyleVariants,
+  applyStyleToReciter,
+  type ReciterStyleVariant
+} from '../services/reciterStylesService';
 import { useLanguage } from '../services/i18n';
 import { 
   Radio, 
@@ -19,7 +26,7 @@ export type StreamReciter = ReciterItem;
 export const STREAM_RECITERS = ALL_RECITERS;
 
 export interface PreloadedTrackData {
-  track: Song;
+  track: Surah;
   audioEl: HTMLAudioElement;
   surahNum: number;
   reciterId: number;
@@ -100,7 +107,7 @@ export function buildSurahAudioUrl(surahNum: number, reciter: StreamReciter): st
   return `${server}${paddedSurah}.mp3`;
 }
 
-export async function fetchSurahTrack(surahNum: number, reciter: StreamReciter): Promise<Song> {
+export async function fetchSurahTrack(surahNum: number, reciter: StreamReciter): Promise<Surah> {
   const validReciter = getValidReciterForSurah(reciter, surahNum);
   const surahMeta = QURAN_SURAHS.find(s => s.id === surahNum) || QURAN_SURAHS[0];
   const audioUrl = buildSurahAudioUrl(surahNum, validReciter);
@@ -142,7 +149,7 @@ export function preloadSurahTrack(
   const fallbackUrls = getSurahFallbackUrls(surahNum, audioUrl, validReciter);
   const estimatedDuration = Math.max(15, Math.round(surahMeta.verses * 4.5));
 
-  const track: Song = {
+  const track: Surah = {
     id: `stream-surah-${surahNum}-${Date.now()}`,
     title: `Surah ${surahMeta.id}. ${surahMeta.name} (${surahMeta.nameArabic})`,
     artist: validReciter.nameArabic ? `${validReciter.nameArabic} (${validReciter.name})` : validReciter.name,
@@ -286,7 +293,42 @@ export const ContinuousStream: React.FC<ContinuousStreamProps> = ({
     }
   }, [isSurahDropdownOpen, checkPosition]);
 
-  const selectedReciter = ALL_RECITERS.find(r => r.id === selectedReciterId) || ALL_RECITERS[0];
+  const baseReciter = ALL_RECITERS.find(r => r.id === selectedReciterId) || ALL_RECITERS[0];
+  const [reciterVariants, setReciterVariants] = useState<ReciterStyleVariant[]>(() =>
+    getImmediateReciterStyles(baseReciter)
+  );
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(() => {
+    const initial = getImmediateReciterStyles(baseReciter);
+    return initial[0]?.id || null;
+  });
+  const [loadingVariants, setLoadingVariants] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    const immediate = getImmediateReciterStyles(baseReciter);
+    setReciterVariants(immediate);
+    setSelectedVariantId(immediate[0]?.id || null);
+    setLoadingVariants(true);
+
+    getReciterStyleVariants(baseReciter)
+      .then((variants) => {
+        if (!active) return;
+        setReciterVariants(variants);
+        setSelectedVariantId((prev) =>
+          prev && variants.some((v) => v.id === prev) ? prev : (variants[0]?.id || null)
+        );
+      })
+      .finally(() => {
+        if (active) setLoadingVariants(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [baseReciter]);
+
+  const activeStyleVariant = reciterVariants.find(v => v.id === selectedVariantId) || reciterVariants[0] || null;
+  const selectedReciter = applyStyleToReciter(baseReciter, activeStyleVariant);
   const startingSurah = QURAN_SURAHS.find(s => s.id === startingSurahId) || QURAN_SURAHS[0];
 
   // Filtered surahs for starting picker
@@ -510,16 +552,24 @@ export const ContinuousStream: React.FC<ContinuousStreamProps> = ({
             </div>
         </div>
 
-        {/* Reciter Selector Combobox */}
+        {/* Reciter Selector Combobox & Style Selector */}
         {selectedReciterMode === 'single' && (
-          <ReciterCombobox
-            selectedReciterId={selectedReciterId}
-            onSelectReciter={(reciter) => setSelectedReciterId(reciter.id)}
-            reciters={ALL_RECITERS}
-            label={t.selectReciter}
-            placeholder={t.searchReciter}
-            id="stream-reciter-combobox"
-          />
+          <>
+            <ReciterCombobox
+              selectedReciterId={selectedReciterId}
+              onSelectReciter={(reciter) => setSelectedReciterId(reciter.id)}
+              reciters={ALL_RECITERS}
+              label={t.selectReciter}
+              placeholder={t.searchReciter}
+              id="stream-reciter-combobox"
+            />
+            <ReciterStyleSelector
+              variants={reciterVariants}
+              selectedVariantId={selectedVariantId}
+              onSelectVariant={(variant) => setSelectedVariantId(variant.id)}
+              isLoading={loadingVariants}
+            />
+          </>
         )}
 
         {/* Start / Switch Stream Button */}

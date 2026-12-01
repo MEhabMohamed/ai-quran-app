@@ -43,9 +43,10 @@ export async function httpGetJson<T>(
         try {
           return await fetchJsonWithTimeout<T>(proxyUrl, timeoutMs);
         } catch (proxyErr) {
-          if (proxyErr instanceof ApiError && proxyErr.status >= 400 && proxyErr.status < 500 && proxyErr.status !== 404) {
+          if (proxyErr instanceof ApiError && proxyErr.status === 429) {
             throw proxyErr;
           }
+          // Fall back to direct upstream fetch if proxy rejects or is unavailable
         }
       }
       return await fetchJsonWithTimeout<T>(url, timeoutMs);

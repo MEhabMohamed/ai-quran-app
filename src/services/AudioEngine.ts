@@ -1,10 +1,10 @@
-import type { Song } from '../types/music';
+import type { Surah } from '../types/music';
 
 export class AudioEngine {
   // HTML5 Audio Element for native direct playback
   private audioEl: HTMLAudioElement | null = null;
   
-  public currentSong: Song | null = null;
+  public currentSurah: Surah | null = null;
   public isPlaying = false;
   private isMuted = false;
   private volume = 0.8;
@@ -63,17 +63,17 @@ export class AudioEngine {
   }
 
   private recoverCurrentPlayback(reason = "stall") {
-    if (!this.audioEl || !this.currentSong || this.isRecovering) return;
+    if (!this.audioEl || !this.currentSurah || this.isRecovering) return;
     this.isRecovering = true;
     const resumeTime = this.audioEl.currentTime || 0;
-    console.warn(`[AETHERIA-AUDIO] Stream recovery (${reason}) at ${resumeTime.toFixed(1)}s for:`, this.currentSong.title);
+    console.warn(`[AETHERIA-AUDIO] Stream recovery (${reason}) at ${resumeTime.toFixed(1)}s for:`, this.currentSurah.title);
 
     if (this.bufferingCallback) {
       this.bufferingCallback(true);
     }
 
     setTimeout(() => {
-      if (!this.audioEl || !this.currentSong) {
+      if (!this.audioEl || !this.currentSurah) {
         this.isRecovering = false;
         return;
       }
@@ -174,7 +174,7 @@ export class AudioEngine {
       if (!this.audioEl) return;
       const cur = this.audioEl.currentTime || 0;
       const dur = this.audioEl.duration;
-      const expectedDuration = (dur && isFinite(dur) && dur > 0) ? dur : (this.currentSong?.duration || 0);
+      const expectedDuration = (dur && isFinite(dur) && dur > 0) ? dur : (this.currentSurah?.duration || 0);
 
       // Premature EOF check:
       // If the audio stopped before reaching within 3.5 seconds of the end of the surah track,
@@ -206,14 +206,14 @@ export class AudioEngine {
   private isRetryingFallback = false;
 
   private tryFallback(): boolean {
-    if (!this.audioEl || !this.currentSong?.fallbackUrls) return false;
-    if (this.currentFallbackIndex >= this.currentSong.fallbackUrls.length) return false;
+    if (!this.audioEl || !this.currentSurah?.fallbackUrls) return false;
+    if (this.currentFallbackIndex >= this.currentSurah.fallbackUrls.length) return false;
     if (this.isRetryingFallback) return true;
 
     this.isRetryingFallback = true;
-    const nextUrl = this.currentSong.fallbackUrls[this.currentFallbackIndex++];
+    const nextUrl = this.currentSurah.fallbackUrls[this.currentFallbackIndex++];
     const resumeTime = this.audioEl.currentTime || 0;
-    console.warn(`[AETHERIA-AUDIO] Attempting audio fallback (${this.currentFallbackIndex}/${this.currentSong.fallbackUrls.length}): ${nextUrl} at ${resumeTime.toFixed(1)}s`);
+    console.warn(`[AETHERIA-AUDIO] Attempting audio fallback (${this.currentFallbackIndex}/${this.currentSurah.fallbackUrls.length}): ${nextUrl} at ${resumeTime.toFixed(1)}s`);
     
     if (this.bufferingCallback) {
       this.bufferingCallback(true);
@@ -252,18 +252,18 @@ export class AudioEngine {
     return null;
   }
 
-  public start(song: Song, resumeFromTime = 0) {
+  public start(surah: Surah, resumeFromTime = 0) {
     this.init();
     if (!this.audioEl) return;
 
     this.isPlaying = true;
-    this.currentSong = song;
+    this.currentSurah = surah;
     this.currentFallbackIndex = 0;
 
     // Only load source if it has changed or is empty
-    const isNewSource = Boolean(song.audioUrl && (this.audioEl.src !== song.audioUrl && this.audioEl.currentSrc !== song.audioUrl));
-    if (isNewSource && song.audioUrl) {
-      this.audioEl.src = song.audioUrl;
+    const isNewSource = Boolean(surah.audioUrl && (this.audioEl.src !== surah.audioUrl && this.audioEl.currentSrc !== surah.audioUrl));
+    if (isNewSource && surah.audioUrl) {
+      this.audioEl.src = surah.audioUrl;
       this.audioEl.load();
     }
 
@@ -297,7 +297,7 @@ export class AudioEngine {
       playPromise.catch(err => {
         if (err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
           console.warn("[AETHERIA-AUDIO] Audio playback failed to start:", err);
-          if (this.currentSong?.fallbackUrls && this.currentFallbackIndex < this.currentSong.fallbackUrls.length) {
+          if (this.currentSurah?.fallbackUrls && this.currentFallbackIndex < this.currentSurah.fallbackUrls.length) {
             this.tryFallback();
           }
         }

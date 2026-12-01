@@ -1,16 +1,23 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import type { Song, LyricsLine } from '../types/music';
+import type { Surah, LyricsLine } from '../types/music';
 import { Sparkles, AudioLines, BookOpen, ChevronDown, WifiOff, Clock, Book, Radio, Search, X } from 'lucide-react';
 import { QuranPageViewer } from './QuranPageViewer';
 import { TafseerViewer } from './TafseerViewer';
 import { ContinuousStream, type StreamReciter } from './ContinuousStream';
 import { ReciterCombobox } from './ReciterCombobox';
+import { ReciterStyleSelector } from './ReciterStyleSelector';
 import { ALL_RECITERS, getQdcReciterId } from '../data/allReciters';
+import {
+  getImmediateReciterStyles,
+  getReciterStyleVariants,
+  applyStyleToReciter,
+  type ReciterStyleVariant
+} from '../services/reciterStylesService';
 import { QURAN_SURAHS } from '../data/quranMetadata';
 import { useLanguage } from '../services/i18n';
 
 interface MusicGeneratorProps {
-  onSongGenerated: (song: Song) => void;
+  onSurahGenerated: (surah: Surah) => void;
   onSourceChange?: (source: SearchSource) => void;
   isStreaming?: boolean;
   currentStreamSurah?: number;
@@ -35,7 +42,7 @@ const DEFAULT_CHAPTERS = QURAN_SURAHS.map(s => ({
 }));
 
 export const MusicGenerator: React.FC<MusicGeneratorProps> = ({ 
-  onSongGenerated, 
+  onSurahGenerated, 
   onSourceChange,
   isStreaming = false,
   currentStreamSurah = 1,
@@ -58,7 +65,44 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
   
   // Unified reciter selection from all 241 reciters (Default: 30 - Saad Al-Ghamdi / سعد الغامدي)
   const [selectedReciterId, setSelectedReciterId] = useState<number>(30);
-  const selectedReciter = ALL_RECITERS.find(r => r.id === selectedReciterId) || ALL_RECITERS[0];
+  const baseReciter = ALL_RECITERS.find(r => r.id === selectedReciterId) || ALL_RECITERS[0];
+
+  // Recitation style variants (Tarteel / Tajweed / Taaleem) for the currently selected reciter
+  const [reciterVariants, setReciterVariants] = useState<ReciterStyleVariant[]>(() =>
+    getImmediateReciterStyles(baseReciter)
+  );
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(() => {
+    const initial = getImmediateReciterStyles(baseReciter);
+    return initial[0]?.id || null;
+  });
+  const [loadingVariants, setLoadingVariants] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    const immediate = getImmediateReciterStyles(baseReciter);
+    setReciterVariants(immediate);
+    setSelectedVariantId(immediate[0]?.id || null);
+    setLoadingVariants(true);
+
+    getReciterStyleVariants(baseReciter)
+      .then((variants) => {
+        if (!active) return;
+        setReciterVariants(variants);
+        setSelectedVariantId((prev) =>
+          prev && variants.some((v) => v.id === prev) ? prev : (variants[0]?.id || null)
+        );
+      })
+      .finally(() => {
+        if (active) setLoadingVariants(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [baseReciter]);
+
+  const activeStyleVariant = reciterVariants.find(v => v.id === selectedVariantId) || reciterVariants[0] || null;
+  const selectedReciter = applyStyleToReciter(baseReciter, activeStyleVariant);
 
   // Surah selection combobox states
   const [surahSearchQuery, setSurahSearchQuery] = useState('');
@@ -190,9 +234,13 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
     setLoadingMessage('');
     setLoadingProgress(null);
 
-    const reciterDisplayName = language === 'ar' 
+    const baseName = language === 'ar' 
       ? (selectedReciter.nameArabic || selectedReciter.name) 
       : (selectedReciter.name || selectedReciter.nameArabic);
+    const styleSuffix = activeStyleVariant && reciterVariants.length > 1
+      ? ` — ${language === 'ar' ? activeStyleVariant.labelArabic : activeStyleVariant.labelEnglish}`
+      : '';
+    const reciterDisplayName = `${baseName}${styleSuffix}`;
 
     try {
       if (track.isQuran) {
@@ -349,7 +397,7 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
           ];
         }
 
-        const newSong: Song = {
+        const newSurah: Surah = {
           id: `${track.id}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
           title: track.name,
           artist: reciterDisplayName,
@@ -370,7 +418,7 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
         setLoadingMessage('');
         setLoadingProgress(null);
         setLogs(prev => [...prev, `[SUCCESS] Surah successfully added to playlist.`]);
-        onSongGenerated(newSong);
+        onSurahGenerated(newSurah);
 
       } else if (track.isRecitationOnly) {
         const surahNum = track.chapterId;
@@ -419,7 +467,7 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
           `[PROCESS] Compiling recitation container...`
         ]);
 
-        const newSong: Song = {
+        const newSurah: Surah = {
           id: `${track.id}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
           title: track.name,
           artist: reciterDisplayName,
@@ -440,7 +488,7 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
         setLoadingMessage('');
         setLoadingProgress(null);
         setLogs(prev => [...prev, `[SUCCESS] Recitation successfully added to playlist.`]);
-        onSongGenerated(newSong);
+        onSurahGenerated(newSurah);
       }
     } catch (err: any) {
       console.error("Failed to add track:", err);
@@ -539,8 +587,23 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
       ) : searchSource === 'pages' ? (
         <div className="flex flex-col gap-3" id="quran-pages-section-wrapper">
           <QuranPageViewer
-            onPlaySurah={() => {
-              selectSource('stream');
+            onPlaySurah={(surahNumber) => {
+              selectSource('recitation');
+              const ch = chapters.find((c) => c.id === surahNumber);
+              if (ch) {
+                const track = {
+                  id: `recitation-ch-${ch.id}`,
+                  isRecitationOnly: true,
+                  chapterId: ch.id,
+                  name: `Surah ${ch.name_simple} (${ch.name_arabic})`,
+                  artist_name: `Reciter: ${language === 'ar' ? (selectedReciter.nameArabic || selectedReciter.name) : (selectedReciter.name || selectedReciter.nameArabic)}`,
+                  verses_count: ch.verses_count,
+                  name_simple: ch.name_simple
+                };
+                setSurahSearchQuery('');
+                setIsSurahDropdownOpen(false);
+                handleAddTrack(track);
+              }
             }}
             onOpenTafseer={(surah, ayah) => {
               setTafseerSurah(surah);
@@ -585,6 +648,15 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
               label={t.selectMp3Reciter}
               placeholder={t.searchMp3Reciter}
               id="mp3-reciter-combobox"
+            />
+          )}
+
+          {(searchSource === 'quran' || searchSource === 'recitation') && (
+            <ReciterStyleSelector
+              variants={reciterVariants}
+              selectedVariantId={selectedVariantId}
+              onSelectVariant={(variant) => setSelectedVariantId(variant.id)}
+              isLoading={loadingVariants}
             />
           )}
 

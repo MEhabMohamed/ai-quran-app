@@ -11,7 +11,7 @@ export interface ChordProgression {
   frequencies: number[][]; // frequencies for the chords (triad or tetrad)
 }
 
-export interface Song {
+export interface Surah {
   id: string;
   title: string;
   artist: string;
@@ -20,7 +20,7 @@ export interface Song {
   key: string;
   lyrics: LyricsLine[];
   chords: string[]; // standard Roman numerals or chord symbols
-  seed: number; // to generate reproducible music
+  seed: number; // to generate reproducible audio metadata
   duration: number; // total duration in seconds
   isCustom?: boolean;
   audioUrl?: string;
@@ -44,7 +44,7 @@ export interface PlayerState {
   volume: number; // 0 to 1
   currentTime: number;
   duration: number;
-  currentSongId: string | null;
+  currentSurahId: string | null;
   selectedVoiceId: string | null;
   voiceGender: 'male' | 'female' | 'robot';
   shuffle: boolean;

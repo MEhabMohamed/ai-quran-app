@@ -1,7 +1,7 @@
-import type { Song, LyricsLine, MusicGenre } from '../types/music';
+import type { Surah, LyricsLine, MusicGenre } from '../types/music';
 
-// Preloaded Catalog of AI Songs
-export const PRELOADED_SONGS: Song[] = [
+// Preloaded Catalog of Surahs
+export const PRELOADED_SURAHS: Surah[] = [
   {
     id: 'cybernetic-heart',
     title: 'Code of the Cybernetic Heart',
@@ -220,7 +220,7 @@ const LYRIC_DICTIONARY: Record<MusicGenre, {
 };
 
 // Procedural AI Generation function
-export function generateSong(title: string, prompt: string, genre: MusicGenre): Song {
+export function generateSurah(title: string, prompt: string, genre: MusicGenre): Surah {
   const dict = LYRIC_DICTIONARY[genre];
   const capitalizedTitle = title.trim()
     ? title.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
@@ -406,7 +406,7 @@ export function parseLrc(lrcText: string): LyricsLine[] {
 }
 
 // Plain lyrics text aligner
-export function parsePlainLyrics(plainText: string, songDuration: number): LyricsLine[] {
+export function parsePlainLyrics(plainText: string, surahDuration: number): LyricsLine[] {
   const lines = plainText
     .split('\n')
     .map(line => line.trim())
@@ -417,7 +417,7 @@ export function parsePlainLyrics(plainText: string, songDuration: number): Lyric
   
   const startOffset = 8; // wait 8 seconds of intro
   const endOffset = 8;
-  const availableDuration = Math.max(20, songDuration - startOffset - endOffset);
+  const availableDuration = Math.max(20, surahDuration - startOffset - endOffset);
   const interval = availableDuration / lines.length;
   
   lines.forEach((line, index) => {
@@ -431,15 +431,15 @@ export function parsePlainLyrics(plainText: string, songDuration: number): Lyric
   return result;
 }
 
-// Compile a searched internet track into a playable Aetheria Song object
-export function compileSearchedSong(
+// Compile a searched internet track into a playable Surah object
+export function compileSearchedSurah(
   title: string,
   artist: string,
   lyricsText: string,
   isSynced: boolean,
   durationSeconds: number,
   genre: MusicGenre
-): Song {
+): Surah {
   // 1. Create a deterministic seed based on track name and artist
   const searchKey = `${artist} - ${title}`.toLowerCase();
   const titleHash = hashString(searchKey);

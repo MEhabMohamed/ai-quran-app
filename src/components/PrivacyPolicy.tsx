@@ -12,7 +12,7 @@ export const PrivacyPolicy: React.FC = () => {
             <ShieldCheck className="w-8 h-8 text-amber-400" />
             <div>
               <h1 className="text-2xl md:text-3xl font-bold text-amber-100">Privacy Policy</h1>
-              <p className="text-xs md:text-sm text-emerald-300">Quran with Verses Application</p>
+              <p className="text-xs md:text-sm text-emerald-300">ai-quran-app Application</p>
             </div>
           </div>
           <a
@@ -37,7 +37,7 @@ export const PrivacyPolicy: React.FC = () => {
               1. Overview & Commitment
             </h2>
             <p>
-              Welcome to <strong>Quran with Verses</strong> (&quot;we&quot;, &quot;our&quot;, or &quot;us&quot;). We are committed to protecting your privacy and providing a peaceful, secure experience while listening to and reading the Holy Quran. This Privacy Policy explains our practices regarding user information.
+              Welcome to <strong>ai-quran-app</strong> (&quot;we&quot;, &quot;our&quot;, or &quot;us&quot;). We are committed to protecting your privacy and providing a peaceful, secure experience while listening to and reading the Holy Quran. This Privacy Policy explains our practices regarding user information.
             </p>
           </section>
 
@@ -47,7 +47,7 @@ export const PrivacyPolicy: React.FC = () => {
               2. Information We Collect (Zero Personal Data)
             </h2>
             <p className="mb-3">
-              We respect your privacy. <strong>Quran with Verses does NOT collect, store, or transmit any personally identifiable information (PII).</strong>
+              We respect your privacy. <strong>ai-quran-app does NOT collect, store, or transmit any personally identifiable information (PII).</strong>
             </p>
             <ul className="list-disc list-inside space-y-2 text-emerald-200 pl-2">
               <li><strong>No User Accounts:</strong> You do not need to register, log in, or provide any name, email address, or phone number to use the app.</li>
@@ -84,7 +84,7 @@ export const PrivacyPolicy: React.FC = () => {
               5. Children&apos;s Privacy
             </h2>
             <p>
-              Our application is safe for users of all ages, including children. Because we do not collect any personal information whatsoever, children can safely use Quran with Verses without privacy risks.
+              Our application is safe for users of all ages, including children. Because we do not collect any personal information whatsoever, children can safely use ai-quran-app without privacy risks.
             </p>
           </section>
 
@@ -105,7 +105,7 @@ export const PrivacyPolicy: React.FC = () => {
 
         {/* Footer */}
         <div className="mt-10 pt-6 border-t border-emerald-800/60 text-center text-xs text-emerald-400">
-          &copy; {new Date().getFullYear()} Quran with Verses. All rights reserved.
+          &copy; {new Date().getFullYear()} ai-quran-app. All rights reserved.
         </div>
 
       </div>
