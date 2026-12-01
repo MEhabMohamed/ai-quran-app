@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">ai-quran-app</string>
-    <string name="title_activity_main">ai-quran-app</string>
+    <string name="app_name">My Quran App</string>
+    <string name="title_activity_main">My Quran App</string>
     <string name="package_name">com.quranwithverses</string>
     <string name="custom_url_scheme">com.quranwithverses</string>
 </resources>

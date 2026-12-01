@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.quranwithverses',
-  appName: 'ai-quran-app',
+  appName: 'My Quran App',
   webDir: 'dist',
   server: {
     cleartext: false,
