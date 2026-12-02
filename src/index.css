@@ -1125,6 +1125,37 @@ body.theme-fajr #quran-mushaf-display-container img {
   border-bottom: 1px solid rgba(180, 120, 40, 0.22);
 }
 
+/* Smooth directional page-turn transitions for Quran Pages */
+@keyframes quranPageSlideFromRight {
+  0% {
+    opacity: 0;
+    transform: translateX(36px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes quranPageSlideFromLeft {
+  0% {
+    opacity: 0;
+    transform: translateX(-36px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.quran-page-turn-from-right {
+  animation: quranPageSlideFromRight 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.quran-page-turn-from-left {
+  animation: quranPageSlideFromLeft 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* Tafseer & Asbab Al-Nuzul Theme-Aware Surfaces (High Contrast across Light & Dark Themes) */
 .tafseer-surface {
   background: var(--bg-card);

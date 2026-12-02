@@ -4,7 +4,7 @@ import { AudioEngine } from './services/AudioEngine';
 import { MusicGenerator, type SearchSource } from './components/MusicGenerator';
 import { PlaylistManager, type RepeatMode } from './components/PlaylistManager';
 import { MediaControls } from './components/MediaControls';
-import { Radio, Languages, RotateCw, User, SkipForward, Sparkles, Bell, BellOff } from 'lucide-react';
+import { Radio, Languages, RotateCw, RotateCcw, User, SkipForward, Sparkles, Bell, BellOff } from 'lucide-react';
 import { LanguageProvider, useLanguage } from './services/i18n';
 import { QURAN_SURAHS } from './data/quranMetadata';
 import { 
@@ -73,6 +73,9 @@ function AppContent() {
   const shuffleRef = useRef<boolean>(false);
   const isPlayingRef = useRef<boolean>(false);
   const startTimeoutRef = useRef<number | null>(null);
+  const playlistPausedTimeRef = useRef<number>(0);
+  const streamPausedTimeRef = useRef<number>(0);
+  const [resetCounter, setResetCounter] = useState(0);
 
   // Player state
   const [isPlaying, setIsPlaying] = useState(false);
@@ -152,9 +155,10 @@ function AppContent() {
   const audioEngine = useRef<AudioEngine>(new AudioEngine());
   const lastSpokenLineIndex = useRef<number>(-1);
 
-  const currentSurah = isStreaming 
-    ? (streamTrack || surahs.find(s => s.id === currentSurahId) || null)
-    : (surahs.find(s => s.id === currentSurahId) || streamTrack || null);
+  const playlistCurrentSurah = surahs.find(s => s.id === currentSurahId) || null;
+  const currentSurah = isStreaming
+    ? (streamTrack || null)
+    : playlistCurrentSurah;
 
   // Restore current surah state and lyric text on mount if restored from localStorage
   useEffect(() => {
@@ -397,9 +401,9 @@ function AppContent() {
     isAdvancingRef.current = false;
   };
 
-  // Unified completion handler: handles Repeat One, Repeat All, Shuffle, and playlist / stream progression
+  // Unified completion handler: strictly separates Continuous Stream vs Playlist progression
   const handleTrackEnded = () => {
-    if (isStreamingRef.current || activeSourceRef.current === 'stream') {
+    if (isStreamingRef.current) {
       if (repeatModeRef.current === 'one') {
         replayActiveTrack();
       } else {
@@ -497,7 +501,7 @@ function AppContent() {
       setCurrentLyricText(t.loadingTrack);
       const nextTrack = await fetchSurahTrack(nextSurah, nextReciter);
       setStreamTrack(nextTrack);
-      selectTrack(nextTrack, true);
+      playStreamTrack(nextTrack, 0);
     } catch (err) {
       console.error("Stream advance error:", err);
     } finally {
@@ -539,7 +543,7 @@ function AppContent() {
       setCurrentLyricText(t.loadingTrack);
       const streamSurahTrack = await fetchSurahTrack(startSurah, validReciter);
       setStreamTrack(streamSurahTrack);
-      selectTrack(streamSurahTrack, true);
+      playStreamTrack(streamSurahTrack, 0);
     } catch (err) {
       console.error("Failed to start continuous stream:", err);
     } finally {
@@ -549,8 +553,121 @@ function AppContent() {
     }
   };
 
+  // Dedicated playback helper for Continuous Stream (pauses playlist without touching playlist selection)
+  const playStreamTrack = (track: Surah, resumeTime = 0) => {
+    if (startTimeoutRef.current) {
+      clearTimeout(startTimeoutRef.current);
+    }
+    if (!isStreamingRef.current && isPlayingRef.current) {
+      playlistPausedTimeRef.current = audioEngine.current.getCurrentTime();
+    }
+
+    audioEngine.current.stop();
+    setIsStreaming(true);
+    isStreamingRef.current = true;
+    streamPausedTimeRef.current = resumeTime;
+
+    currentSurahRef.current = track;
+    setCurrentTime(resumeTime);
+    setDuration(track.duration);
+    lastSpokenLineIndex.current = -1;
+    setCurrentLyricText(t.loadingTrack);
+
+    audioEngine.current.start(track, resumeTime);
+    setIsPlaying(true);
+    isPlayingRef.current = true;
+  };
+
+  const handlePauseResumeStream = () => {
+    if (isStreamingRef.current) {
+      if (isPlayingRef.current) {
+        streamPausedTimeRef.current = audioEngine.current.getCurrentTime();
+        audioEngine.current.pause();
+        setIsPlaying(false);
+        isPlayingRef.current = false;
+      } else if (streamTrack) {
+        playStreamTrack(streamTrack, streamPausedTimeRef.current || currentTime);
+      } else {
+        handleStartStream(streamSurah, streamReciterMode, streamReciter || STREAM_RECITERS[0]);
+      }
+      return;
+    }
+
+    // Switching from paused/playing playlist back into Continuous Stream
+    if (streamTrack) {
+      playStreamTrack(streamTrack, streamPausedTimeRef.current);
+    } else {
+      handleStartStream(streamSurah, streamReciterMode, streamReciter || STREAM_RECITERS[0]);
+    }
+  };
+
+  const handleStopStream = () => {
+    streamPausedTimeRef.current = 0;
+    if (isStreamingRef.current) {
+      handleStop();
+    } else {
+      setIsStreaming(false);
+      isStreamingRef.current = false;
+    }
+  };
+
+  const handleResetApp = () => {
+    if (startTimeoutRef.current) {
+      clearTimeout(startTimeoutRef.current);
+    }
+    audioEngine.current.stop();
+    MediaNotificationService.stop();
+
+    // Clear playlist
+    setSurahs([]);
+    surahsRef.current = [];
+    setCurrentSurahId(null);
+    currentSurahIdRef.current = null;
+    currentSurahRef.current = null;
+
+    // Reset continuous stream to initial position
+    setIsStreaming(false);
+    isStreamingRef.current = false;
+    setStreamSurah(1);
+    streamSurahRef.current = 1;
+    setStreamReciterMode('single');
+    streamReciterModeRef.current = 'single';
+    setStreamReciter(DEFAULT_RECITER);
+    streamReciterRef.current = DEFAULT_RECITER;
+    streamChosenReciterRef.current = DEFAULT_RECITER;
+    setStreamTrack(null);
+    streamPausedTimeRef.current = 0;
+    playlistPausedTimeRef.current = 0;
+    streamRetryCountRef.current = 0;
+
+    // Reset player & UI state
+    setIsPlaying(false);
+    isPlayingRef.current = false;
+    setCurrentTime(0);
+    setDuration(0);
+    setShuffle(false);
+    shuffleRef.current = false;
+    setRepeatMode('none');
+    repeatModeRef.current = 'none';
+    setActiveSource('quran');
+    activeSourceRef.current = 'quran';
+    setShowLyricsSection(true);
+    setCurrentLyricText(t.noSurahsLoaded);
+    lastSpokenLineIndex.current = -1;
+
+    try {
+      localStorage.removeItem(LOCAL_STORAGE_KEY);
+      localStorage.removeItem('quran_last_page');
+    } catch {
+      // ignore
+    }
+
+    // Remount child consoles (tabs, reciter/surah filters, Quran pages, Tafseer) to initial defaults
+    setResetCounter(prev => prev + 1);
+  };
+
   const handleNext = () => {
-    if (isStreaming || activeSource === 'stream') {
+    if (isStreamingRef.current) {
       advanceStream(1);
       return;
     }
@@ -577,7 +694,7 @@ function AppContent() {
   };
 
   const handlePrev = () => {
-    if (isStreaming || activeSource === 'stream') {
+    if (isStreamingRef.current) {
       advanceStream(-1);
       return;
     }
@@ -607,8 +724,16 @@ function AppContent() {
     selectTrack(currentSurahs[0], true);
   };
 
+  // Dedicated playback helper for Playlist tracks (pauses Continuous Stream if active)
   const selectTrack = (surah: Surah, forcePlay = false) => {
-    if (surah.id === currentSurahIdRef.current && !forcePlay) {
+    const wasStreaming = isStreamingRef.current;
+
+    if (wasStreaming) {
+      // Pause Continuous Stream and remember its position; playlist now owns playback
+      streamPausedTimeRef.current = audioEngine.current.getCurrentTime();
+      setIsStreaming(false);
+      isStreamingRef.current = false;
+    } else if (surah.id === currentSurahIdRef.current && !forcePlay) {
       handlePlayPause();
       return;
     }
@@ -617,8 +742,16 @@ function AppContent() {
       clearTimeout(startTimeoutRef.current);
     }
 
+    const resumeTime =
+      wasStreaming && surah.id === currentSurahIdRef.current && !forcePlay
+        ? playlistPausedTimeRef.current
+        : 0;
+    if (resumeTime === 0) {
+      playlistPausedTimeRef.current = 0;
+    }
+
     audioEngine.current.stop();
-    setCurrentTime(0);
+    setCurrentTime(resumeTime);
     lastSpokenLineIndex.current = -1;
     setCurrentLyricText(t.loadingTrack);
 
@@ -628,7 +761,7 @@ function AppContent() {
     setDuration(surah.duration);
 
     // Immediate autoplay: does not depend on background-throttled setTimeout
-    audioEngine.current.start(surah, 0);
+    audioEngine.current.start(surah, resumeTime);
     setIsPlaying(true);
     isPlayingRef.current = true;
   };
@@ -671,13 +804,11 @@ function AppContent() {
   };
 
   const handleAddSurah = (newSurah: Surah) => {
-    setSurahs(prev => {
-      const updated = [...prev, newSurah];
-      if (prev.length === 0) {
-        setTimeout(() => selectTrack(newSurah), 0);
-      }
-      return updated;
-    });
+    const shouldAutoPlay = surahsRef.current.length === 0 || isStreamingRef.current;
+    setSurahs(prev => [...prev, newSurah]);
+    if (shouldAutoPlay) {
+      setTimeout(() => selectTrack(newSurah, true), 0);
+    }
 
     // Scroll to the playlist container when a track is added
     setTimeout(() => {
@@ -752,6 +883,22 @@ function AppContent() {
             <span>{t.switchToLang}</span>
           </button>
 
+          {/* Reset Whole App Button */}
+          <button
+            id="reset-app-btn"
+            type="button"
+            onClick={handleResetApp}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-panel)] text-xs font-bold text-theme-primary hover:border-red-400 hover:text-red-400 transition-all shadow-sm cursor-pointer"
+            title={
+              language === 'ar'
+                ? 'إزالة جميع السور المضافة وإعادة ضبط البث المتواصل والتطبيق'
+                : 'Remove all playlist surahs and reset continuous stream & app state'
+            }
+          >
+            <RotateCcw className="w-4 h-4" />
+            <span>{language === 'ar' ? 'إعادة ضبط' : 'Reset'}</span>
+          </button>
+
           {/* Theme selector controls - Divided into two sections to fit in the viewport in English mode */}
           <div className="flex flex-col sm:flex-row items-center gap-1.5 w-full sm:w-auto" id="theme-selector-panel">
             {/* Section 1: Classic & Holy Sanctuary themes (Mushaf, Kiswa, Parchment) */}
@@ -805,8 +952,8 @@ function AppContent() {
             <div className="glass-panel p-4 flex-1 flex flex-col min-h-[250px]">
               <PlaylistManager
                 surahs={surahs}
-                currentSurah={currentSurah}
-                isPlaying={isPlaying}
+                currentSurah={playlistCurrentSurah}
+                isPlaying={!isStreaming && isPlaying}
                 repeatMode={repeatMode}
                 onSetRepeatMode={setRepeatMode}
                 onSelectSurah={selectTrack}
@@ -816,7 +963,8 @@ function AppContent() {
           )}
 
           <div className={`glass-panel p-4 flex flex-col gap-3 ${activeSource === 'stream' ? 'flex-1' : ''}`}>
-            <MusicGenerator 
+            <MusicGenerator
+              key={resetCounter}
               onSurahGenerated={handleAddSurah} 
               onSourceChange={(source) => {
                 setActiveSource(source);
@@ -826,10 +974,10 @@ function AppContent() {
               currentStreamSurah={streamSurah}
               currentStreamReciter={streamReciter}
               streamReciterMode={streamReciterMode}
-              isPlaying={isPlaying}
+              isPlaying={isStreaming && isPlaying}
               onStartStream={handleStartStream}
-              onPauseResumeStream={handlePlayPause}
-              onStopStream={handleStop}
+              onPauseResumeStream={handlePauseResumeStream}
+              onStopStream={handleStopStream}
               onNextStreamSurah={() => advanceStream(1)}
               onPrevStreamSurah={() => advanceStream(-1)}
             />

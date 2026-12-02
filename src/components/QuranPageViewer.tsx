@@ -49,6 +49,7 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
     const parsed = saved ? parseInt(saved, 10) : 1;
     return !isNaN(parsed) && parsed >= 1 && parsed <= 604 ? parsed : 1;
   });
+  const [pageTurnDir, setPageTurnDir] = useState<'next' | 'prev' | 'none'>('none');
 
   // Arabic Mushaf page image & fallback state
   const [imageUrlIndex, setImageUrlIndex] = useState<number>(0);
@@ -276,7 +277,11 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
 
   const jumpToPage = useCallback((pageNum: number) => {
     if (pageNum >= 1 && pageNum <= 604) {
-      setCurrentPage(pageNum);
+      setCurrentPage((prev) => {
+        if (pageNum > prev) setPageTurnDir('next');
+        else if (pageNum < prev) setPageTurnDir('prev');
+        return pageNum;
+      });
       setIsIndexOpen(false);
       setInputPageNumber('');
     }
@@ -671,7 +676,17 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
 
         {isEn ? (
           /* English Quran Page (Corresponding AlQuran Cloud Page API) */
-          <div className={`w-full mx-auto ${isExpanded ? 'max-w-3xl' : 'max-w-[640px]'} text-left`} dir="ltr">
+          <div
+            key={`en-page-${currentPage}`}
+            className={`w-full mx-auto ${isExpanded ? 'max-w-3xl' : 'max-w-[640px]'} text-left ${
+              pageTurnDir === 'next'
+                ? 'quran-page-turn-from-right'
+                : pageTurnDir === 'prev'
+                  ? 'quran-page-turn-from-left'
+                  : ''
+            }`}
+            dir="ltr"
+          >
             {englishLoading ? (
               <div className="w-full min-h-[420px] flex flex-col items-center justify-center gap-2 rounded-xl p-6">
                 <RotateCw className="w-6 h-6 animate-spin text-amber-700" />
@@ -750,8 +765,15 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
         ) : (
           /* Arabic Madani Mushaf Page Image + Clickable Ayah SVG Overlay */
           <div
+            key={`ar-page-${currentPage}`}
             className={`relative w-full mx-auto select-none ${
               isExpanded ? 'max-w-2xl' : 'max-w-[540px]'
+            } ${
+              pageTurnDir === 'next'
+                ? 'quran-page-turn-from-left'
+                : pageTurnDir === 'prev'
+                  ? 'quran-page-turn-from-right'
+                  : ''
             }`}
           >
             {!imageLoaded && !imageError && (
