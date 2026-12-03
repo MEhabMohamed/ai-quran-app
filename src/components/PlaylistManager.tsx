@@ -26,11 +26,15 @@ export const PlaylistManager: React.FC<PlaylistManagerProps> = ({
 }) => {
   const { t, language } = useLanguage();
 
-  // Format seconds to MM:SS
+  // Format seconds to MM:SS (or H:MM:SS for surahs >= 1 hour)
   const formatTime = (secs: number) => {
-    const mins = Math.floor(secs / 60);
-    const remaining = Math.floor(secs % 60);
-    return `${mins}:${remaining < 10 ? '0' : ''}${remaining}`;
+    if (!Number.isFinite(secs) || secs <= 0) return '--:--';
+    const total = Math.floor(secs);
+    const hrs = Math.floor(total / 3600);
+    const mins = Math.floor((total % 3600) / 60);
+    const remaining = total % 60;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(remaining)}` : `${pad(mins)}:${pad(remaining)}`;
   };
 
   return (

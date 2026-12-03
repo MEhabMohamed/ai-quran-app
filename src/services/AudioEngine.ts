@@ -20,6 +20,7 @@ export class AudioEngine {
   private isBuffering = false;
   private stallTimeout: any = null;
   private isRecovering = false;
+  private pendingMetadataListener: (() => void) | null = null;
 
   constructor() {
     // Context is initialized on user interaction
@@ -252,46 +253,15 @@ export class AudioEngine {
     return null;
   }
 
-  public start(surah: Surah, resumeFromTime = 0) {
-    this.init();
+  private clearPendingMetadataListener() {
+    if (this.audioEl && this.pendingMetadataListener) {
+      this.audioEl.removeEventListener('loadedmetadata', this.pendingMetadataListener);
+      this.pendingMetadataListener = null;
+    }
+  }
+
+  private playAudioElement() {
     if (!this.audioEl) return;
-
-    this.isPlaying = true;
-    this.currentSurah = surah;
-    this.currentFallbackIndex = 0;
-
-    // Only load source if it has changed or is empty
-    const isNewSource = Boolean(surah.audioUrl && (this.audioEl.src !== surah.audioUrl && this.audioEl.currentSrc !== surah.audioUrl));
-    if (isNewSource && surah.audioUrl) {
-      this.audioEl.src = surah.audioUrl;
-      this.audioEl.load();
-    }
-
-    if (resumeFromTime > 0) {
-      const applyResumeTime = () => {
-        if (!this.audioEl) return;
-        try {
-          this.audioEl.currentTime = resumeFromTime;
-        } catch {
-          // ignore
-        }
-      };
-
-      if (this.audioEl.readyState >= 2) {
-        applyResumeTime();
-      } else {
-        this.audioEl.addEventListener('canplay', applyResumeTime, { once: true });
-      }
-    } else {
-      try {
-        this.audioEl.currentTime = 0;
-      } catch {
-        // ignore
-      }
-    }
-    this.audioEl.volume = this.isMuted ? 0 : this.volume;
-    
-    // Play with catch block in case user hasn't interacted yet or source changed
     const playPromise = this.audioEl.play();
     if (playPromise !== undefined) {
       playPromise.catch(err => {
@@ -305,7 +275,63 @@ export class AudioEngine {
     }
   }
 
+  public start(surah: Surah, resumeFromTime = 0) {
+    this.init();
+    if (!this.audioEl) return;
+
+    this.clearPendingMetadataListener();
+    this.isPlaying = true;
+    this.currentSurah = surah;
+    this.currentFallbackIndex = 0;
+    this.audioEl.volume = this.isMuted ? 0 : this.volume;
+
+    // Only load source if it has changed or is empty
+    const isNewSource = Boolean(surah.audioUrl && (this.audioEl.src !== surah.audioUrl && this.audioEl.currentSrc !== surah.audioUrl));
+    if (isNewSource && surah.audioUrl) {
+      const onLoadedMetadata = () => {
+        this.pendingMetadataListener = null;
+        if (!this.audioEl || !this.isPlaying) return;
+        if (this.durationCallback && this.audioEl.duration && isFinite(this.audioEl.duration) && this.audioEl.duration > 0) {
+          this.durationCallback(this.audioEl.duration);
+        }
+        try {
+          this.audioEl.currentTime = resumeFromTime > 0 ? resumeFromTime : 0;
+        } catch {
+          // ignore
+        }
+        this.playAudioElement();
+      };
+
+      this.pendingMetadataListener = onLoadedMetadata;
+      this.audioEl.addEventListener('loadedmetadata', onLoadedMetadata, { once: true });
+      this.audioEl.src = surah.audioUrl;
+      this.audioEl.load();
+      return;
+    }
+
+    if (this.durationCallback && this.audioEl.duration && isFinite(this.audioEl.duration) && this.audioEl.duration > 0) {
+      this.durationCallback(this.audioEl.duration);
+    }
+
+    if (resumeFromTime > 0) {
+      try {
+        this.audioEl.currentTime = resumeFromTime;
+      } catch {
+        // ignore
+      }
+    } else if (this.audioEl.readyState >= 1) {
+      try {
+        this.audioEl.currentTime = 0;
+      } catch {
+        // ignore
+      }
+    }
+
+    this.playAudioElement();
+  }
+
   public pause() {
+    this.clearPendingMetadataListener();
     this.isPlaying = false;
     if (this.audioEl) {
       this.audioEl.pause();
@@ -313,6 +339,7 @@ export class AudioEngine {
   }
 
   public stop() {
+    this.clearPendingMetadataListener();
     this.isPlaying = false;
     if (this.audioEl) {
       this.audioEl.pause();

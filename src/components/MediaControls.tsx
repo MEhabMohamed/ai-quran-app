@@ -49,11 +49,16 @@ export const MediaControls: React.FC<MediaControlsProps> = ({
 }) => {
   const { t } = useLanguage();
 
-  // Format seconds to MM:SS
-  const formatTime = (secs: number) => {
-    const mins = Math.floor(secs / 60);
-    const remaining = Math.floor(secs % 60);
-    return `${mins}:${remaining < 10 ? '0' : ''}${remaining}`;
+  // Format seconds to MM:SS (or H:MM:SS for surahs >= 1 hour)
+  const formatTime = (secs: number, showPlaceholderIfZero = false) => {
+    if (!Number.isFinite(secs) || secs < 0) return '--:--';
+    if (showPlaceholderIfZero && secs <= 0) return '--:--';
+    const total = Math.floor(secs);
+    const hrs = Math.floor(total / 3600);
+    const mins = Math.floor((total % 3600) / 60);
+    const remaining = total % 60;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(remaining)}` : `${pad(mins)}:${pad(remaining)}`;
   };
 
   // Handle timeline slider change
@@ -65,24 +70,25 @@ export const MediaControls: React.FC<MediaControlsProps> = ({
     <div className="w-full flex flex-col gap-4">
       {/* Progress timeline scrubber */}
       <div className="flex items-center gap-3">
-        <span className="text-xs font-mono text-theme-muted w-10 text-right select-none">
+        <span className="text-xs font-mono text-theme-muted min-w-[3.5rem] whitespace-nowrap text-right select-none">
           {formatTime(currentTime)}
         </span>
         
         <input
           type="range"
           min="0"
-          max={duration || 100}
+          max={duration > 0 ? duration : 100}
           step="0.1"
-          value={currentTime}
+          value={duration > 0 ? Math.min(currentTime, duration) : 0}
           onChange={handleProgressChange}
-          className="flex-1 h-1.5 rounded-full appearance-none bg-[var(--bg-panel)] accent-[var(--accent-primary)] cursor-pointer"
+          disabled={duration <= 0}
+          className="flex-1 h-1.5 rounded-full appearance-none bg-[var(--bg-panel)] accent-[var(--accent-primary)] cursor-pointer disabled:opacity-50"
           id="player-timeline-scrubber"
           title="Timeline Scrubber"
         />
 
-        <span className="text-xs font-mono text-theme-muted w-10 select-none">
-          {formatTime(duration)}
+        <span className="text-xs font-mono text-theme-muted min-w-[3.5rem] whitespace-nowrap select-none">
+          {formatTime(duration, true)}
         </span>
       </div>
 

@@ -26,8 +26,8 @@ export function createRecitationTrack(
     ? (validReciter.nameArabic || validReciter.name)
     : (validReciter.name || validReciter.nameArabic);
 
-  // Initial estimate proportional to verse count; true audio duration is resolved on loadedmetadata
-  const estimatedDuration = Math.max(15, Math.round(surahMeta.verses * 4.5));
+  // Real audio duration is resolved on loadedmetadata before playback begins
+  const estimatedDuration = 0;
 
   return {
     id: `recitation-ch-${surahNum}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,

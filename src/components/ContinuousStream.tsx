@@ -112,7 +112,8 @@ export async function fetchSurahTrack(surahNum: number, reciter: StreamReciter):
   const surahMeta = QURAN_SURAHS.find(s => s.id === surahNum) || QURAN_SURAHS[0];
   const audioUrl = buildSurahAudioUrl(surahNum, validReciter);
   const fallbackUrls = getSurahFallbackUrls(surahNum, audioUrl, validReciter);
-  const estimatedDuration = Math.max(15, Math.round(surahMeta.verses * 4.5));
+  // Real audio duration is resolved on loadedmetadata before playback begins
+  const estimatedDuration = 0;
 
   return {
     id: `stream-surah-${surahNum}-${Date.now()}`,
@@ -147,7 +148,8 @@ export function preloadSurahTrack(
   const surahMeta = QURAN_SURAHS.find(s => s.id === surahNum) || QURAN_SURAHS[0];
   const audioUrl = buildSurahAudioUrl(surahNum, validReciter);
   const fallbackUrls = getSurahFallbackUrls(surahNum, audioUrl, validReciter);
-  const estimatedDuration = Math.max(15, Math.round(surahMeta.verses * 4.5));
+  // Real audio duration is resolved on loadedmetadata before playback begins
+  const estimatedDuration = 0;
 
   const track: Surah = {
     id: `stream-surah-${surahNum}-${Date.now()}`,

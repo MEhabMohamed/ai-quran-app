@@ -312,16 +312,14 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
           }
         }
 
-        // Determine duration immediately (AudioEngine updates exact duration on loadedmetadata)
+        // Use real API duration if available; otherwise 0 so UI shows --:-- until AudioEngine resolves exact duration on loadedmetadata
         const surahMeta = QURAN_SURAHS.find(s => s.id === surahNum) || QURAN_SURAHS[0];
         let duration = apiDuration;
         if (!duration && verseTimings.length > 0) {
           const lastTiming = verseTimings[verseTimings.length - 1];
           duration = (lastTiming.timestamp_to || lastTiming.timestamp_from || 0) / 1000;
         }
-        if (!duration) {
-          duration = Math.max(15, Math.round(surahMeta.verses * 4.5));
-        }
+        const lyricsFallbackDuration = duration > 0 ? duration : Math.max(15, Math.round(surahMeta.verses * 4.5));
 
         let lyricsLines: LyricsLine[] = [];
         if (arabicAyahs.length > 0) {
@@ -339,8 +337,8 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
 
               const verseKey = `${surahNum}:${index + 1}`;
               const timing = verseTimings.find((t: any) => t.verse_key === verseKey);
-              const startTime = timing ? (timing.timestamp_from / 1000) : (index * (duration / arabicAyahs.length));
-              const verseDuration = timing ? ((timing.timestamp_to - timing.timestamp_from) / 1000) : (duration / arabicAyahs.length);
+              const startTime = timing ? (timing.timestamp_from / 1000) : (index * (lyricsFallbackDuration / arabicAyahs.length));
+              const verseDuration = timing ? ((timing.timestamp_to - timing.timestamp_from) / 1000) : (lyricsFallbackDuration / arabicAyahs.length);
 
               return {
                 text: `[${index + 1}] ${arabicText} \n (${translationText})`,
@@ -356,7 +354,7 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
               const arabicText = ayah.text || "";
               const translationText = translationAyahs[index]?.text || "";
               const weight = (arabicText.trim().length || 1) / Math.max(1, totalChars);
-              const verseDuration = Math.max(2, weight * duration);
+              const verseDuration = Math.max(2, weight * lyricsFallbackDuration);
               const startTime = currentTimestamp;
               currentTimestamp += verseDuration;
 
@@ -421,14 +419,13 @@ export const MusicGenerator: React.FC<MusicGeneratorProps> = ({
           : 'https://server8.mp3quran.net/afs/';
         const audioUrl = `${server}${paddedSurah}.mp3`;
 
-        const surahMeta = QURAN_SURAHS.find(s => s.id === surahNum) || QURAN_SURAHS[0];
-        // Start playback immediately; AudioEngine resolves the exact duration on loadedmetadata
-        const duration = Math.max(15, Math.round(surahMeta.verses * 4.5));
+        // Real duration is resolved seamlessly on loadedmetadata before playback starts (no guessed timer)
+        const duration = 0;
 
         setLogs(prev => [
           ...prev,
           `[OK] Stream URL resolved: ${audioUrl}`,
-          `[PROCESS] Starting instant recitation playback...`
+          `[PROCESS] Loading audio metadata...`
         ]);
 
         const newSurah: Surah = {
