@@ -99,15 +99,28 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
     }
   }, [currentPage]);
 
-  // Allow Escape key to exit fullscreen overlay
+  // Allow Escape key to exit fullscreen overlay or close Surah Index modal
   useEffect(() => {
-    if (!isExpanded) return;
+    if (!isExpanded && !isIndexOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsExpanded(false);
+      if (e.key === 'Escape') {
+        if (isIndexOpen) setIsIndexOpen(false);
+        else if (isExpanded) setIsExpanded(false);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isExpanded]);
+  }, [isExpanded, isIndexOpen]);
+
+  // Lock background page scroll while Surah Index modal is open so mobile touch scrolling stays inside the modal
+  useEffect(() => {
+    if (!isIndexOpen || typeof document === 'undefined') return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isIndexOpen]);
 
   // Reset image fallback & load page data whenever page or language changes
   useEffect(() => {
@@ -885,94 +898,169 @@ export const QuranPageViewer: React.FC<QuranPageViewerProps> = ({
 
       {/* Arabic Mode: Inline Clicked Ayah Tafseer Drawer directly below the Mushaf page (auto-scrolled into view) */}
       {!isEn && renderInlineTafseerPanel()}
-
-      {/* Surah Index Modal */}
-      {isIndexOpen && (
-        <div
-          className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-          style={{ zIndex: 10050 }}
-        >
-          <div className="tafseer-modal-card rounded-2xl p-5 max-w-2xl w-full max-h-[85vh] flex flex-col gap-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-3">
-              <span className="font-bold tafseer-title text-base flex items-center gap-2">
-                <Book className="w-5 h-5" />
-                <span>{isEn ? 'Holy Quran Surah Index' : 'فهرس سور القرآن الكريم'}</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsIndexOpen(false)}
-                className="p-1 rounded-lg tafseer-action-btn cursor-pointer"
-                title={isEn ? 'Close' : 'إغلاق'}
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <input
-              type="text"
-              placeholder={
-                isEn
-                  ? 'Search by Surah name or page number...'
-                  : 'ابحث باسم السورة أو رقم الصفحة...'
-              }
-              value={surahFilterQuery}
-              onChange={(e) => setSurahFilterQuery(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl tafseer-select-wrap focus:outline-none"
-            />
-
-            <div className="flex-1 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 pr-1">
-              {QURAN_SURAHS.filter(
-                (s) =>
-                  !surahFilterQuery ||
-                  s.name.toLowerCase().includes(surahFilterQuery.toLowerCase()) ||
-                  s.nameArabic.includes(surahFilterQuery) ||
-                  String(s.id) === surahFilterQuery ||
-                  String(s.page) === surahFilterQuery
-              ).map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => jumpToSurah(s)}
-                  className={`p-3 rounded-xl tafseer-author-btn flex items-center justify-between ${isEn ? 'text-left' : 'text-right'} cursor-pointer transition-colors`}
-                >
-                  <div>
-                    <div className="font-bold tafseer-text-primary text-sm">
-                      {isEn ? `${s.id}. Surah ${s.name}` : `${s.id}. سورة ${s.nameArabic}`}
-                    </div>
-                    <div className="text-[11px] tafseer-text-muted">
-                      {isEn ? `${s.nameArabic} • ${s.verses} verses` : `${s.name} • ${s.verses} آيات`}
-                    </div>
-                  </div>
-                  <span className="px-2 py-1 rounded tafseer-subpanel tafseer-title font-mono text-xs">
-                    {isEn ? `Page ${s.page}` : `صفحة ${s.page}`}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 
+  // Surah Index Modal rendered via Portal onto document.body with fixed viewport height, internal scrollbar, and accessible Close buttons
+  const indexModal =
+    isIndexOpen && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            onClick={() => setIsIndexOpen(false)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 10050,
+              backgroundColor: 'rgba(0, 0, 0, 0.78)',
+              backdropFilter: 'blur(8px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '0.75rem',
+            }}
+            id="surah-index-modal-backdrop"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="tafseer-modal-card rounded-2xl p-4 sm:p-5 shadow-2xl"
+              style={{
+                width: '100%',
+                maxWidth: '42rem',
+                height: '85dvh',
+                maxHeight: '85dvh',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.75rem',
+                overflow: 'hidden',
+              }}
+              id="surah-index-modal"
+            >
+              {/* Sticky Top Header with Close Button */}
+              <div
+                className="flex items-center justify-between border-b border-[var(--border-color)] pb-3"
+                style={{ flexShrink: 0 }}
+              >
+                <span className="font-bold tafseer-title text-base flex items-center gap-2">
+                  <Book className="w-5 h-5" />
+                  <span>{isEn ? 'Holy Quran Surah Index' : 'فهرس سور القرآن الكريم'}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsIndexOpen(false)}
+                  className="px-2.5 py-1.5 rounded-lg tafseer-action-btn is-active cursor-pointer flex items-center gap-1 text-xs font-bold"
+                  title={isEn ? 'Close' : 'إغلاق'}
+                  id="surah-index-close-top"
+                >
+                  <X className="w-4 h-4" />
+                  <span>{isEn ? 'Close' : 'إغلاق'}</span>
+                </button>
+              </div>
+
+              {/* Search Input */}
+              <input
+                type="text"
+                placeholder={
+                  isEn
+                    ? 'Search by Surah name or page number...'
+                    : 'ابحث باسم السورة أو رقم الصفحة...'
+                }
+                value={surahFilterQuery}
+                onChange={(e) => setSurahFilterQuery(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl tafseer-select-wrap focus:outline-none"
+                style={{ flexShrink: 0 }}
+              />
+
+              {/* Scrollable Surahs List */}
+              <div
+                className="grid grid-cols-1 sm:grid-cols-2 gap-2 pr-1"
+                style={{
+                  flex: '1 1 0%',
+                  minHeight: 0,
+                  overflowY: 'auto',
+                  WebkitOverflowScrolling: 'touch',
+                  overscrollBehavior: 'contain',
+                  alignContent: 'start',
+                }}
+                id="surah-index-scroll-list"
+              >
+                {QURAN_SURAHS.filter(
+                  (s) =>
+                    !surahFilterQuery ||
+                    s.name.toLowerCase().includes(surahFilterQuery.toLowerCase()) ||
+                    s.nameArabic.includes(surahFilterQuery) ||
+                    String(s.id) === surahFilterQuery ||
+                    String(s.page) === surahFilterQuery
+                ).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => jumpToSurah(s)}
+                    className={`p-3 rounded-xl tafseer-author-btn flex items-center justify-between ${isEn ? 'text-left' : 'text-right'} cursor-pointer transition-colors`}
+                  >
+                    <div>
+                      <div className="font-bold tafseer-text-primary text-sm">
+                        {isEn ? `${s.id}. Surah ${s.name}` : `${s.id}. سورة ${s.nameArabic}`}
+                      </div>
+                      <div className="text-[11px] tafseer-text-muted">
+                        {isEn ? `${s.nameArabic} • ${s.verses} verses` : `${s.name} • ${s.verses} آيات`}
+                      </div>
+                    </div>
+                    <span className="px-2 py-1 rounded tafseer-subpanel tafseer-title font-mono text-xs">
+                      {isEn ? `Page ${s.page}` : `صفحة ${s.page}`}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Sticky Bottom Close Bar for easy mobile reach */}
+              <div
+                className="pt-2 border-t border-[var(--border-color)] flex justify-end"
+                style={{ flexShrink: 0 }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setIsIndexOpen(false)}
+                  className="w-full sm:w-auto px-4 py-2 rounded-xl tafseer-action-btn font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  id="surah-index-close-bottom"
+                >
+                  <X className="w-4 h-4" />
+                  <span>{isEn ? 'Close Index' : 'إغلاق الفهرس'}</span>
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
+
   // When expanded, render via Portal onto document.body at top-most z-index so audio controllers never overlap it
   if (isExpanded && typeof document !== 'undefined') {
-    return createPortal(
-      <div
-        style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 9999,
-          background: 'var(--bg-primary)',
-          overflowY: 'auto',
-          WebkitOverflowScrolling: 'touch',
-        }}
-      >
-        {viewerContent}
-      </div>,
-      document.body
+    return (
+      <>
+        {createPortal(
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 9999,
+              background: 'var(--bg-primary)',
+              overflowY: 'auto',
+              WebkitOverflowScrolling: 'touch',
+            }}
+          >
+            {viewerContent}
+          </div>,
+          document.body
+        )}
+        {indexModal}
+      </>
     );
   }
 
-  return viewerContent;
+  return (
+    <>
+      {viewerContent}
+      {indexModal}
+    </>
+  );
 };
