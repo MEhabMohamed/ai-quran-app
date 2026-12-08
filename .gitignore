@@ -24,6 +24,19 @@ dist-ssr
 *.sw?
 *.keystore
 *.jks
+*.pem
+*.key
+*.p12
+*.pfx
+*.cer
+*.crt
+keystore.properties
+certs/
+
+# Mobile build artifacts
+*.apk
+*.aab
+releases/
 
 # Local scratch tests
 tests/

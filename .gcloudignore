@@ -10,3 +10,14 @@ scratch/
 *.aab
 *.keystore
 *.jks
+*.pem
+*.key
+*.p12
+*.pfx
+*.cer
+*.crt
+keystore.properties
+.env
+.env.*
+certs/
+releases/

@@ -8,9 +8,9 @@
     "server": "node server/index.js",
     "build": "tsc -b && vite build",
     "cap:sync": "cap sync android",
-    "build:apk": "npm run build && cap sync android && cd android && set ANDROID_PREFS_ROOT=&& set ANDROID_USER_HOME=&& gradlew.bat assembleDebug && cd .. && powershell -Command \"Copy-Item -Path 'android/app/build/outputs/apk/debug/app-debug.apk' -Destination 'ai-quran-app.apk' -Force\"",
-    "build:aab": "npm run build && cap sync android && cd android && set ANDROID_PREFS_ROOT=&& set ANDROID_USER_HOME=&& gradlew.bat bundleDebug && cd .. && powershell -Command \"Copy-Item -Path 'android/app/build/outputs/bundle/debug/app-debug.aab' -Destination 'ai-quran-app.aab' -Force\"",
-    "build:aab:release": "npm run build && cap sync android && cd android && set ANDROID_PREFS_ROOT=&& set ANDROID_USER_HOME=&& gradlew.bat bundleRelease && cd .. && powershell -Command \"Copy-Item -Path 'android/app/build/outputs/bundle/release/app-release.aab' -Destination 'ai-quran-app-release.aab' -Force\"",
+    "build:apk": "npm run build && cap sync android && cd android && set ANDROID_PREFS_ROOT=&& set ANDROID_USER_HOME=&& gradlew.bat assembleDebug && cd .. && powershell -Command \"New-Item -ItemType Directory -Force -Path 'releases' | Out-Null; Copy-Item -Path 'android/app/build/outputs/apk/debug/app-debug.apk' -Destination 'releases/ai-quran-app.apk' -Force\"",
+    "build:aab": "npm run build && cap sync android && cd android && set ANDROID_PREFS_ROOT=&& set ANDROID_USER_HOME=&& gradlew.bat bundleDebug && cd .. && powershell -Command \"New-Item -ItemType Directory -Force -Path 'releases' | Out-Null; Copy-Item -Path 'android/app/build/outputs/bundle/debug/app-debug.aab' -Destination 'releases/ai-quran-app.aab' -Force\"",
+    "build:aab:release": "npm run build && cap sync android && cd android && set ANDROID_PREFS_ROOT=&& set ANDROID_USER_HOME=&& gradlew.bat bundleRelease && cd .. && powershell -Command \"New-Item -ItemType Directory -Force -Path 'releases' | Out-Null; Copy-Item -Path 'android/app/build/outputs/bundle/release/app-release.aab' -Destination 'releases/ai-quran-app-release.aab' -Force\"",
     "lint": "oxlint",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
     "preview": "vite preview"
